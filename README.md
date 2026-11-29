@@ -88,6 +88,7 @@ a ⓘ explanation in the app with its range and what the lower and upper end mea
 | Text check below paper area | 50 % | 0–100 % | Pages with less paper (photos, forms with shaded boxes) only count as documents if enough text is recognized |
 | Photo below confident words | 10 | 0–100 | Fewer confidently recognized words → the page is treated as a photo |
 | Rasterize vectorized scans and make them searchable | on / 1000 elements / 300 dpi | 1–100,000 / 200–600 dpi | Some scanners store pages as thousands of drawing elements; these are turned into an image and made searchable |
+| Render every page as a scan (force) | off | | Every page is rendered and handled like a scan, also digital pages and scans the detection misses (e.g. copier PDFs split into layers, images cut into strips by a printer driver). Text of digital pages stays as an invisible text layer; links on those pages are lost. Used only if the result is smaller |
 | **Text recognition** | | | |
 | Keep existing text layer | on | | Off = always recognize the text again |
 | Languages | `deu+eng` | | Tesseract languages, joined with `+` |
