@@ -92,6 +92,7 @@ hat in der App eine ⓘ-Erklärung mit ihrem Bereich und der Bedeutung des unter
 | Texterkennung prüft unter Papierfläche | 50 % | 0–100 % | Seiten mit weniger Papier (Fotos, Formulare mit hinterlegten Feldern) gelten nur als Dokument, wenn genug Text erkannt wird |
 | Foto unter sicher erkannten Wörtern | 10 | 0–100 | Weniger sicher erkannte Wörter → die Seite gilt als Foto |
 | Vektorisierte Scans rastern und durchsuchbar machen | an / 1000 Elemente / 300 dpi | 1–100.000 / 200–600 dpi | Manche Scanner speichern Seiten als Tausende Zeichenelemente; diese werden in ein Bild umgewandelt und durchsuchbar gemacht |
+| Jede Seite wie einen Scan rendern (erzwingen) | aus | | Jede Seite wird gerendert und wie ein Scan behandelt, auch digitale Seiten und Scans, die die Erkennung nicht findet (z. B. vom Kopierer in Ebenen zerlegte PDFs, von einem Druckertreiber in Streifen geschnittene Bilder). Der Text digitaler Seiten bleibt als unsichtbare Textebene erhalten; Links auf diesen Seiten gehen verloren. Übernommen nur, wenn das Ergebnis kleiner ist |
 | **Texterkennung** | | | |
 | Vorhandene Textebene übernehmen | an | | Aus = Text immer neu erkennen |
 | Sprachen | `deu+eng` | | Tesseract-Sprachen, mit `+` verbunden |

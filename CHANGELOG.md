@@ -7,6 +7,7 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+- New option "Render every page as a scan (force)": also compresses digital pages and scans the detection does not recognize, such as copier PDFs split into layers or images cut into strips.
 - Conversions that show no progress for 30 minutes are stopped; the file stays unchanged and further jobs continue.
 - Pale photos and faded receipts are no longer removed as blank pages (new setting: ink contrast for blank pages).
 - Oversized pages can be fitted to A4, US Letter or US Legal.

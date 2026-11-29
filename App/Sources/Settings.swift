@@ -26,6 +26,7 @@ struct Profile: Codable, Equatable {
     var vectorPages = true
     var vectorMinItems = 1000
     var vectorDpi = 300
+    var force = false  // jede Seite rendern und wie einen Scan behandeln (MRC_FORCE)
     // Leere Seiten
     var removeBlank = true
     var blankInkPercent = 0.005
@@ -74,6 +75,7 @@ struct Profile: Codable, Equatable {
         vectorPages = try value(.vectorPages, d.vectorPages)
         vectorMinItems = try value(.vectorMinItems, d.vectorMinItems)
         vectorDpi = try value(.vectorDpi, d.vectorDpi)
+        force = try value(.force, d.force)
         removeBlank = try value(.removeBlank, d.removeBlank)
         blankInkPercent = try value(.blankInkPercent, d.blankInkPercent)
         blankInkContrast = try value(.blankInkContrast, d.blankInkContrast)
@@ -137,6 +139,7 @@ struct Profile: Codable, Equatable {
             "MRC_VECTOR_PAGES": flag(vectorPages),
             "MRC_VECTOR_MIN_ITEMS": String(vectorMinItems),
             "MRC_VECTOR_DPI": String(vectorDpi),
+            "MRC_FORCE": flag(force),
             "MRC_REMOVE_BLANK_PAGES": flag(removeBlank),
             "MRC_BLANK_INK_PERCENT": String(blankInkPercent),
             "MRC_BLANK_INK_CONTRAST": String(blankInkContrast),

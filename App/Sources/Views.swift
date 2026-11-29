@@ -492,8 +492,9 @@ struct ProfileForm: View {
                     Text("300 dpi (default)").tag(300)
                     Text(verbatim: "400 dpi").tag(400)
                     Text(verbatim: "600 dpi").tag(600)
-                } label: { TipLabel("Raster resolution", tip: "Resolution at which vectorized scans are turned into an image. Choice 200–600 dpi: 200 = smallest and fastest; 600 = sharpest for very small print, but larger and slower. Default: 300 dpi.") }
-                .disabled(!profile.vectorPages)
+                } label: { TipLabel("Raster resolution", tip: "Resolution at which vectorized scans are turned into an image; with “Render every page as a scan” also the upper limit for those pages. Choice 200–600 dpi: 200 = smallest and fastest; 600 = sharpest for very small print, but larger and slower. Default: 300 dpi.") }
+                .disabled(!profile.vectorPages && !profile.force)
+                Toggle(isOn: $profile.force) { TipLabel("Render every page as a scan (force)", tip: "Renders every page and processes it like a scan, including digital pages and scans the detection does not recognize, e.g. PDFs from office copiers that split pages into layers, or images cut into strips by a printer driver. The text of digital pages is kept as an invisible text layer; links on these pages are lost and drawings become part of the image. The result is only used if it is smaller. Default: off.") }
             }
             Section("Text recognition") {
                 Toggle(isOn: $profile.keepTextLayer) { TipLabel("Keep existing text layer", tip: "Keeps an existing text layer (e.g. from the scanner) instead of recognizing the text again. Off: always recognize with Tesseract – pages are then also rotated and deskewed. Default: on.") }

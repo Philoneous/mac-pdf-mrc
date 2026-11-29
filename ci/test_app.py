@@ -60,6 +60,21 @@ def write_scan(path: Path, images) -> Path:
     return path
 
 
+def write_striped(path: Path, img: Image.Image, strips: int = 4) -> Path:
+    """Scan, den ein Druckertreiber in waagerechte Streifen zerlegt hat (wird nicht als Scan erkannt)."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595.28, height=841.89)
+    step = img.height // strips
+    for k in range(strips):
+        part = img.crop((0, k * step, img.width, img.height if k == strips - 1 else (k + 1) * step))
+        buf = io.BytesIO()
+        part.save(buf, "JPEG", quality=92, dpi=(200, 200))
+        y0, y1 = page.rect.height * k * step / img.height, page.rect.height * (k * step + part.height) / img.height
+        page.insert_image(pymupdf.Rect(0, y0, page.rect.width, y1), stream=buf.getvalue())
+    doc.save(path)
+    return path
+
+
 def profile(**changes) -> dict:
     p = {"languages": "deu+eng", "rotate": True, "deskew": True, "removeBlank": True,
          "blankInkPercent": 0.005, "bgDownsample": 2, "bgRate": 200.0, "fitA4": True,
@@ -165,6 +180,17 @@ def main() -> None:
     run_app(mixed, quick=profile())  # alte Einstellungsdatei ohne neue Schlüssel: Standard = bearbeiten
     assert (tmp / "gemischt (komprimiert).pdf").exists()
     print("ok: neue Einstellungen")
+
+    # Erzwingen (MRC_FORCE): in Streifen zerlegter Scan nur mit der Option komprimiert, Text danach durchsuchbar
+    striped = write_striped(tmp / "streifen.pdf", scan_image(rng))
+    out = run_app(striped, quick=profile())
+    assert not (tmp / "streifen (komprimiert).pdf").exists(), out
+    out = run_app(striped, quick=profile(force=True))
+    result = tmp / "streifen (komprimiert).pdf"
+    assert result.exists() and result.stat().st_size < striped.stat().st_size, out
+    with pymupdf.open(result) as d:
+        assert "Jahresabrechnung" in d[0].get_text(), d[0].get_text()
+    print("ok: erzwingen")
 
     # Eigenständige App: fehlende OCR-Sprache wird gemeldet, lässt sich nachladen und funktioniert danach
     if (APP / "Contents/Resources/tessdata").is_dir():
