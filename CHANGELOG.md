@@ -7,6 +7,8 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+- PDFs with XMP metadata, written by many office copiers and scanners, are compressed again instead of failing with "While trying to update XMP metadata" (broken since 1.2.0).
+
 ## 1.3.0 – 2026-11-30
 
 - New option "Render every page as a scan (force)": also compresses digital pages and scans the detection does not recognize, such as copier PDFs split into layers or images cut into strips.
