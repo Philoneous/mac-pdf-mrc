@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Foundation
 
-/// Finder-Schnellaktion ein-/ausschalten: Workflow aus der App nach ~/Library/Services kopieren bzw. löschen.
-/// Die Vorlagen legt der Installer in Contents/Resources ab.
+/// Finder-Schnellaktionen in ~/Library/Services. Die Vorlagen legt build_app.sh in Contents/Resources ab.
+/// Fest ist nur noch „Send to Paperless“; Komprimieren läuft über eigene Einträge (ContextEntries, ab 1.4).
 struct QuickAction {
     /// Englischer Name = Dateiname des Workflows; der Menütitel wird beim Einrichten in die Systemsprache übersetzt.
     let name: String
@@ -13,39 +13,50 @@ struct QuickAction {
     static let send = QuickAction(name: "Send to Paperless", legacyName: "An Paperless senden")
     static let compressAndSend = QuickAction(name: "Compress and Send to Paperless",
                                              legacyName: "Komprimieren und an Paperless senden")
-    static let all = [compress, send, compressAndSend]
 
-    /// Beim Start der App (und vom Installer): eingeschaltete Schnellaktionen neu schreiben – aktueller Pfad der App,
-    /// Menütitel in der Systemsprache. Beim allerersten Start wird „PDF komprimieren“ eingeschaltet.
+    /// Beim Start der App (und vom Installer): „Send to Paperless“ neu schreiben (aktueller Pfad der App, Menütitel in
+    /// der Systemsprache); die festen Komprimier-Schnellaktionen bis 1.3 durch eigene Einträge ersetzen.
     static func setUp() {
-        let defaults = UserDefaults.standard
-        let firstRun = !defaults.bool(forKey: "quickActionsSetUp")
-        for action in all {
-            let legacy = action.migrateLegacy()
-            if legacy || action.isInstalled || (firstRun && action.name == compress.name) {
-                try? action.setInstalled(true)
-            }
+        if send.migrateLegacy() || send.isInstalled {
+            try? send.setInstalled(true)
         }
-        defaults.set(true, forKey: "quickActionsSetUp")
+        AppSettings.migrateFile()  // übernimmt die festen Einträge (liest dafür, welche eingerichtet waren)
+        for fixed in [compress, compressAndSend] {
+            fixed.removeFixed()
+        }
+        ContextEntries.sync(AppSettings.load().entries)
+        UserDefaults.standard.set(true, forKey: "quickActionsSetUp")
     }
 
     private var fileName: String { "\(name).workflow" }
 
-    private static let services = FileManager.default.homeDirectoryForCurrentUser
+    static let services = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Services")
 
     private var installedURL: URL { Self.services.appendingPathComponent(fileName) }
+    private var legacyURL: URL { Self.services.appendingPathComponent("\(legacyName).workflow") }
 
     /// Entfernt den Workflow mit dem alten deutschen Dateinamen; true, wenn er eingeschaltet war.
     private func migrateLegacy() -> Bool {
-        let legacy = Self.services.appendingPathComponent("\(legacyName).workflow")
-        guard FileManager.default.fileExists(atPath: legacy.path) else { return false }
-        try? FileManager.default.removeItem(at: legacy)
+        guard FileManager.default.fileExists(atPath: legacyURL.path) else { return false }
+        try? FileManager.default.removeItem(at: legacyURL)
         return true
     }
 
     var isInstalled: Bool {
         FileManager.default.fileExists(atPath: installedURL.path)
+    }
+
+    /// Bis 1.3 eingerichtet (englischer oder alter deutscher Dateiname, noch nicht durch einen Eintrag ersetzt).
+    var isInstalledAnyName: Bool {
+        [installedURL, legacyURL].contains { FileManager.default.fileExists(atPath: $0.path) && ContextEntries.owner($0) == nil }
+    }
+
+    /// Feste Schnellaktion bis 1.3 entfernen – nicht aber einen eigenen Eintrag gleichen Namens.
+    private func removeFixed() {
+        for url in [installedURL, legacyURL] where ContextEntries.owner(url) == nil {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     func setInstalled(_ on: Bool) throws {
@@ -54,25 +65,27 @@ struct QuickAction {
             try fm.removeItem(at: installedURL)
         }
         if on {
-            guard let template = Bundle.main.resourceURL?.appendingPathComponent(fileName),
-                  fm.fileExists(atPath: template.path) else {
-                throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: fileName])
-            }
-            try fm.createDirectory(at: installedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fm.copyItem(at: template, to: installedURL)
-            try customize()
+            try Self.copyTemplate(name, to: installedURL)
+            try Self.writeCommand(installedURL, replacing: nil)
+            try Self.writeMenu(installedURL, title: L(name), owner: nil)
         }
-        // Dienste-Menü neu einlesen
-        let pbs = Process()
-        pbs.executableURL = URL(fileURLWithPath: "/System/Library/CoreServices/pbs")
-        pbs.arguments = ["-flush"]
-        try? pbs.run()
+        Self.flushServices()
     }
 
-    /// Trägt den Pfad dieser App in den Workflow ein (Platzhalter aus build_app.sh) und setzt den Menütitel in der
-    /// Systemsprache (der Dateiname bleibt als Kennung englisch).
-    private func customize() throws {
-        let workflowURL = installedURL.appendingPathComponent("Contents/document.wflow")
+    static func copyTemplate(_ name: String, to url: URL) throws {
+        let fm = FileManager.default
+        guard let template = Bundle.main.resourceURL?.appendingPathComponent("\(name).workflow"),
+              fm.fileExists(atPath: template.path) else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "\(name).workflow"])
+        }
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: template, to: url)
+    }
+
+    /// Trägt den Pfad dieser App in den Workflow ein (Platzhalter aus build_app.sh); replacing: Aufrufargumente der
+    /// Vorlage durch andere ersetzen (eigene Einträge).
+    static func writeCommand(_ workflow: URL, replacing: (old: String, new: String)?) throws {
+        let workflowURL = workflow.appendingPathComponent("Contents/document.wflow")
         // Der Pfad steht im Befehl in doppelten Anführungszeichen: \ " $ ` für die Shell maskieren, dann für XML
         var executable = Bundle.main.executablePath ?? ""
         for character in ["\\", "\"", "$", "`"] {
@@ -80,16 +93,99 @@ struct QuickAction {
         }
         executable = executable.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
-        let workflow = try String(contentsOf: workflowURL, encoding: .utf8)
-        try workflow.replacingOccurrences(of: "__APP_EXECUTABLE__", with: executable)
-            .write(to: workflowURL, atomically: true, encoding: .utf8)
+        var text = try String(contentsOf: workflowURL, encoding: .utf8)
+            .replacingOccurrences(of: "__APP_EXECUTABLE__", with: executable)
+        if let replacing {
+            guard text.contains(replacing.old) else {
+                throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: workflowURL.path])
+            }
+            text = text.replacingOccurrences(of: replacing.old, with: replacing.new)
+        }
+        try text.write(to: workflowURL, atomically: true, encoding: .utf8)
+    }
 
-        let plistURL = installedURL.appendingPathComponent("Contents/Info.plist")
+    /// Menütitel setzen; owner: Kennung eines eigenen Eintrags (woran die App ihre Workflows erkennt).
+    static func writeMenu(_ workflow: URL, title: String, owner: UUID?) throws {
+        let plistURL = workflow.appendingPathComponent("Contents/Info.plist")
         let data = try Data(contentsOf: plistURL)
         guard var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               var services = plist["NSServices"] as? [[String: Any]], !services.isEmpty else { return }
-        services[0]["NSMenuItem"] = ["default": L(name)]
+        services[0]["NSMenuItem"] = ["default": title]
         plist["NSServices"] = services
+        if let owner { plist[ContextEntries.ownerKey] = owner.uuidString }
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL)
+    }
+
+    /// Dienste-Menü neu einlesen.
+    static func flushServices() {
+        let pbs = Process()
+        pbs.executableURL = URL(fileURLWithPath: "/System/Library/CoreServices/pbs")
+        pbs.arguments = ["-flush"]
+        try? pbs.run()
+    }
+}
+
+/// Schnellaktionen der eigenen Kontextmenü-Einträge: je eingeschaltetem Eintrag „<Name>.workflow“ mit dessen
+/// Kennung im Info.plist; der Workflow ruft „--eintrag <Kennung>“ auf, Aktion und Einstellungen liest die App beim
+/// Auftrag aus settings.json.
+enum ContextEntries {
+    static let ownerKey = "PDFMRCEntry"
+
+    /// Kennung des Eintrags, zu dem ein Workflow gehört (nil: nicht von der App für einen Eintrag angelegt).
+    static func owner(_ workflow: URL) -> String? {
+        let plistURL = workflow.appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: plistURL),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        else { return nil }
+        return plist[ownerKey] as? String
+    }
+
+    /// Dateiname im Dienste-Ordner; „/“ und „:“ sind dort nicht erlaubt.
+    static func fileName(_ name: String) -> String {
+        var clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.isEmpty || clean.hasPrefix(".") { clean = "PDF MRC " + clean }
+        return clean + ".workflow"
+    }
+
+    /// Workflows der eingeschalteten Einträge schreiben, eigene übrige entfernen. Rückgabe: Meldungen zu Einträgen,
+    /// die nicht eingerichtet werden konnten (doppelter Name, fremde Schnellaktion gleichen Namens …).
+    @discardableResult
+    static func sync(_ entries: [ContextEntry]) -> [String] {
+        let fm = FileManager.default
+        let services = QuickAction.services
+        let wanted = entries.filter(\.enabled)
+        for file in (try? fm.contentsOfDirectory(atPath: services.path)) ?? [] where file.hasSuffix(".workflow") {
+            let url = services.appendingPathComponent(file)
+            guard let id = owner(url) else { continue }
+            if !wanted.contains(where: { $0.id.uuidString == id && fileName($0.name) == file }) {
+                try? fm.removeItem(at: url)
+            }
+        }
+        var problems: [String] = []
+        var used = Set<String>()
+        for entry in wanted {
+            let file = fileName(entry.name)
+            guard used.insert(file.lowercased()).inserted else {
+                problems.append(L("“%@”: another entry has the same name.", entry.name))
+                continue
+            }
+            let url = services.appendingPathComponent(file)
+            if fm.fileExists(atPath: url.path) && owner(url) != entry.id.uuidString {
+                problems.append(L("“%@”: a Quick Action with this name already exists.", entry.name))
+                continue
+            }
+            do {
+                try? fm.removeItem(at: url)
+                try QuickAction.copyTemplate(QuickAction.compress.name, to: url)
+                try QuickAction.writeCommand(url, replacing: ("--auftrag compress", "--eintrag \(entry.id.uuidString)"))
+                try QuickAction.writeMenu(url, title: entry.name, owner: entry.id)
+            } catch {
+                try? fm.removeItem(at: url)
+                problems.append(L("“%@”: %@", entry.name, error.localizedDescription))
+            }
+        }
+        QuickAction.flushServices()
+        return problems
     }
 }

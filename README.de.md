@@ -50,20 +50,25 @@ Installation fragen* oder *nur manuell* wählen. Updates sind signiert und werde
 Die Seitenleiste führt zu *Manuell umwandeln*, *Kontextmenü*, *Paperless*, *Verlauf*, *Einstellungen* und *Info*.
 
 **Manuell umwandeln:** eine PDF ins Fenster ziehen oder auswählen, bei Bedarf Einstellungen anpassen, *Umwandeln*.
-Ergebnis und ein ausführliches Protokoll erscheinen darunter; *Im Finder zeigen* öffnet die neue Datei.
+Ein Fortschrittsbalken zeigt die fertigen Seiten; Ergebnis und ein ausführliches Protokoll erscheinen darunter; *Im
+Finder zeigen* öffnet die neue Datei.
 
-**Kontextmenü:** die Finder-Schnellaktion *PDF komprimieren (MRC)* ein- oder ausschalten und ihre Einstellungen wählen.
-Dann im Finder eine oder mehrere PDFs rechts anklicken → *Schnellaktionen* → *PDF komprimieren (MRC)*. Die App arbeitet
-im Hintergrund, zeigt den Fortschritt in der Menüleiste und meldet jedes Ergebnis als Mitteilung (macOS fragt einmal um
-Erlaubnis).
+**Kontextmenü:** eigene Einträge für das Kontextmenü des Finders. Jeder Eintrag hat einen Namen (sein Titel im Menü),
+eine Aktion – *Komprimieren* oder *Komprimieren und an Paperless senden* – und eigene Einstellungen, dieselben wie beim
+manuellen Umwandeln. *+* legt einen Eintrag an, *−* entfernt ihn, der Schalter in der Liste zeigt oder verbirgt ihn im
+Menü, *Einstellungen kopieren von …* übernimmt die Einstellungen von *Manuell umwandeln* oder eines anderen Eintrags.
+Dann im Finder eine oder mehrere PDFs rechts anklicken → *Schnellaktionen* → der Eintrag. Die App arbeitet im
+Hintergrund, zeigt jeden Auftrag mit Fortschrittsbalken in der Menüleiste und meldet jedes Ergebnis als Mitteilung
+(macOS fragt einmal um Erlaubnis). Die Einträge *PDF komprimieren (MRC)* und *Komprimieren und an Paperless senden*
+früherer Versionen werden mit ihren bisherigen Einstellungen zu Einträgen dieser Liste.
 
 **Paperless:** Adresse deines Paperless-ngx-Servers und API-Token eintragen (in Paperless unter *Mein Profil*), dann
-*Speichern und Verbindung testen*. Zwei weitere Schnellaktionen stehen dann bereit:
+*Speichern und Verbindung testen*. Danach:
 
-- **An Paperless senden** – schickt die PDF unverändert; ist paperless-mrc auf dem Server installiert, komprimiert es
-  sie dort.
-- **Komprimieren und an Paperless senden** – komprimiert zuerst auf dem Mac und schickt das Ergebnis. Sinnvoll bei
-  langsamem Server oder langsamem Upload, z. B. unterwegs.
+- **An Paperless senden** (Schnellaktion, Schalter in diesem Bereich) – schickt die PDF unverändert; ist paperless-mrc
+  auf dem Server installiert, komprimiert es sie dort.
+- **Komprimieren und an Paperless senden** – ein Eintrag mit dieser Aktion unter *Kontextmenü* komprimiert zuerst auf dem
+  Mac und schickt das Ergebnis. Sinnvoll bei langsamem Server oder langsamem Upload, z. B. unterwegs.
 
 Die Datei auf deinem Mac bleibt in beiden Fällen unverändert. Das Token liegt im macOS-Schlüsselbund. Unterwegs HTTPS
 oder ein VPN nutzen – mit `http://` gehen Token und Dokumente unverschlüsselt durchs Netz (die App weist darauf hin).
@@ -128,8 +133,8 @@ kleiner ist.
 - **Schlüsselbund-Abfrage nach einem Update:** Die App ist nicht beglaubigt, deshalb hat jede Version eine neue
   Signatur; einmal *Immer erlauben* wählen.
 - **Intel-Macs** werden nicht unterstützt (für einen nötigen Baustein, archive-pdf-tools, gibt es keine Intel-Fassung).
-- **Deinstallieren:** *PDF MRC* aus Programme löschen, die Schnellaktionen in `~/Library/Services` (*Compress PDF (MRC)*,
-  *Send to Paperless*, *Compress and Send to Paperless*) und den Ordner `~/Library/Application Support/mac-pdf-mrc`.
+- **Deinstallieren:** *PDF MRC* aus Programme löschen, ihre Schnellaktionen in `~/Library/Services` (*Send to Paperless*
+  und eine je Kontextmenü-Eintrag, benannt wie der Eintrag) und den Ordner `~/Library/Application Support/mac-pdf-mrc`.
 
 ### Alternative: Homebrew-Installer
 

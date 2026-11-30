@@ -6,9 +6,9 @@ import SwiftUI
 /// Was mit einer Datei geschehen soll.
 enum JobKind: String, Codable, CaseIterable {
     case manual           // Reiter „Convert manually“
-    case compress         // Schnellaktion „Compress PDF (MRC)“
+    case compress         // eigener Kontextmenü-Eintrag mit Aktion „Compress“ (bis 1.3: „Compress PDF (MRC)“)
     case send             // Schnellaktion „Send to Paperless“
-    case compressAndSend  // Schnellaktion „Compress and Send to Paperless“
+    case compressAndSend  // eigener Eintrag „Compress and send to Paperless“ (bis 1.3: feste Schnellaktion)
 
     var title: String {
         switch self {
@@ -24,6 +24,14 @@ enum JobKind: String, Codable, CaseIterable {
         case .manual, .compress: return "doc.zipper"
         case .send, .compressAndSend: return "tray.and.arrow.up"
         }
+    }
+}
+
+enum JobError: LocalizedError {
+    case entryMissing
+
+    var errorDescription: String? {
+        L("This context menu entry no longer exists. Please set it up again in the “Context menu” tab.")
     }
 }
 
@@ -69,17 +77,31 @@ actor CompressionGate {
 enum JobRunner {
     static let paperlessWaitLimit: TimeInterval = 600
 
-    static func run(_ kind: JobKind, file src: URL, settings: AppSettings,
-                    stage: @escaping @Sendable (JobStage) -> Void = { _ in }) async -> HistoryEntry {
+    /// contextEntry: eigener Kontextmenü-Eintrag (bestimmt Aktion und Einstellungen); progress: Anteil fertiger Seiten.
+    static func run(_ kind: JobKind, file src: URL, settings: AppSettings, contextEntry: UUID? = nil,
+                    stage: @escaping @Sendable (JobStage) -> Void = { _ in },
+                    progress: @escaping @Sendable (Double) -> Void = { _ in }) async -> HistoryEntry {
+        var kind = kind
+        var profile = kind == .manual ? settings.manual : settings.profile(for: kind)
+        var missing = false
+        if let id = contextEntry {
+            if let found = settings.entries.first(where: { $0.id == id }) {
+                kind = found.action.kind
+                profile = found.profile
+            } else {
+                missing = true
+            }
+        }
         var entry = HistoryEntry(kind: kind, source: src.path)
         entry.sizeBefore = (try? FileManager.default.attributesOfItem(atPath: src.path)[.size] as? Int) ?? nil
         do {
+            if missing { throw JobError.entryMissing }
             switch kind {
             case .manual, .compress:
-                try await compress(src, profile: kind == .manual ? settings.manual : settings.quickAction,
-                                   into: &entry, stage: stage)
+                try await compress(src, profile: profile, into: &entry, stage: stage, progress: progress)
             case .send, .compressAndSend:
-                try await send(src, compress: kind == .compressAndSend, settings: settings, into: &entry, stage: stage)
+                try await send(src, compress: kind == .compressAndSend ? profile : nil, settings: settings,
+                               into: &entry, stage: stage, progress: progress)
             }
         } catch {
             entry.status = .failed
@@ -96,11 +118,12 @@ enum JobRunner {
     }
 
     private static func compress(_ src: URL, profile: Profile, into entry: inout HistoryEntry,
-                                 stage: @Sendable (JobStage) -> Void) async throws {
+                                 stage: @Sendable (JobStage) -> Void,
+                                 progress: @escaping @Sendable (Double) -> Void) async throws {
         await CompressionGate.shared.acquire()
         stage(.compressing)
         let outcome = await timed("compress", &entry) {
-            Result { try Converter.convert(src, with: profile) }
+            Result { try Converter.convert(src, with: profile, progress: progress) }
         }
         await CompressionGate.shared.release()
         let conversion = try outcome.get()
@@ -112,8 +135,10 @@ enum JobRunner {
         entry.pages = conversion.result.pages
     }
 
-    private static func send(_ src: URL, compress: Bool, settings: AppSettings, into entry: inout HistoryEntry,
-                             stage: @escaping @Sendable (JobStage) -> Void) async throws {
+    /// compress: Einstellungen fürs Komprimieren vor dem Senden (nil: Original senden).
+    private static func send(_ src: URL, compress: Profile?, settings: AppSettings, into entry: inout HistoryEntry,
+                             stage: @escaping @Sendable (JobStage) -> Void,
+                             progress: @escaping @Sendable (Double) -> Void) async throws {
         let client = try PaperlessClient.configured(settings)
         entry.paperlessURL = client.base.absoluteString
         // Verbindung und Token vorab prüfen: klare Meldung statt abgebrochenem Upload
@@ -124,11 +149,11 @@ enum JobRunner {
         var note = ""
         var copy: Converter.CompressedCopy?
         defer { if let copy { try? FileManager.default.removeItem(at: copy.directory) } }
-        if compress {
+        if let profile = compress {
             await CompressionGate.shared.acquire()
             stage(.compressing)
             let outcome = await timed("compress", &entry) {
-                Result { try Converter.compressCopy(src, with: settings.quickAction) }
+                Result { try Converter.compressCopy(src, with: profile, progress: progress) }
             }
             await CompressionGate.shared.release()
             let compressed = try outcome.get()
@@ -188,6 +213,7 @@ enum JobQueue {
     struct Request: Codable {
         let kind: JobKind
         let files: [String]
+        var entry: UUID? = nil  // eigener Kontextmenü-Eintrag (ab 1.4)
     }
 
     static let posted = Notification.Name("io.github.philoneous.mac-pdf-mrc.jobs")
@@ -196,12 +222,12 @@ enum JobQueue {
         .appendingPathComponent("Library/Application Support/mac-pdf-mrc/jobs")
 
     /// Kommandozeile (Schnellaktion): Auftrag ablegen, App benachrichtigen bzw. im Hintergrund starten, sofort enden.
-    static func submit(_ kind: JobKind, files: [String]) throws {
+    static func submit(_ kind: JobKind, files: [String], entry: UUID? = nil) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = String(format: "%.6f-%@.json", Date().timeIntervalSince1970, UUID().uuidString)
         let temp = directory.appendingPathComponent("." + name)
-        try JSONEncoder().encode(Request(kind: kind, files: files)).write(to: temp)
+        try JSONEncoder().encode(Request(kind: kind, files: files, entry: entry)).write(to: temp)
         try fm.moveItem(at: temp, to: directory.appendingPathComponent(name))  // erst vollständig sichtbar
 
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
@@ -254,6 +280,7 @@ final class JobCenter: ObservableObject {
         let kind: JobKind
         let file: URL
         var stage = JobStage.queued
+        var progress: Double?  // Anteil fertiger Seiten beim Komprimieren
     }
 
     @Published private(set) var jobs: [Job] = []
@@ -278,12 +305,12 @@ final class JobCenter: ObservableObject {
     func collect() {
         for request in JobQueue.takePending() {
             for path in request.files {
-                enqueue(request.kind, file: URL(fileURLWithPath: path))
+                enqueue(request.kind, file: URL(fileURLWithPath: path), contextEntry: request.entry)
             }
         }
     }
 
-    func enqueue(_ kind: JobKind, file: URL) {
+    func enqueue(_ kind: JobKind, file: URL, contextEntry: UUID? = nil) {
         let job = Job(kind: kind, file: file)
         jobs.append(job)
         idleTimer?.invalidate()
@@ -292,9 +319,9 @@ final class JobCenter: ObservableObject {
         let settings = AppSettings.load()
         let id = job.id
         Task.detached {
-            let entry = await JobRunner.run(kind, file: file, settings: settings) { stage in
-                Task { @MainActor in JobCenter.shared.update(id, stage) }
-            }
+            let entry = await JobRunner.run(kind, file: file, settings: settings, contextEntry: contextEntry,
+                                            stage: { stage in Task { @MainActor in JobCenter.shared.update(id, stage) } },
+                                            progress: { value in Task { @MainActor in JobCenter.shared.update(id, value) } })
             NSLog("PDFMRC job done: %@", entry.status.rawValue)
             History.append(entry)
             await Notifier.post(entry)
@@ -305,6 +332,12 @@ final class JobCenter: ObservableObject {
     private func update(_ id: UUID, _ stage: JobStage) {
         guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
         jobs[index].stage = stage
+        if stage != .compressing { jobs[index].progress = nil }
+    }
+
+    private func update(_ id: UUID, _ progress: Double) {
+        guard let index = jobs.firstIndex(where: { $0.id == id }), jobs[index].stage == .compressing else { return }
+        jobs[index].progress = progress
     }
 
     private func finish(_ id: UUID, _ entry: HistoryEntry) {
