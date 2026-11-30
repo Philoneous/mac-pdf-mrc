@@ -87,7 +87,8 @@ if [[ "$MODE" == --standalone ]]; then
   # Ausdünnen – gemessen mit einem Import-Protokoll aller Python-Prozesse über die Testsuite von paperless-mrc
   # (inkl. recode_pdf, pdf-to-hocr, Worker). Nie geladen und daher entfernt (spart Platz und Lizenzpflichten):
   #  - KI-Layoutanalyse von PyMuPDF (onnxruntime …; PyMuPDF lädt sie nur, wenn vorhanden)
-  #  - lxml (nur XMP-Metadaten in pikepdf), networkx (skimage.graph), imageio/tifffile (skimage.io),
+  #  - lxml (nur XMP-Metadaten in pikepdf; paperless-mrc speichert mit fix_metadata_version=False, ci/test_app.py
+  #    prüft eine PDF mit XMP), networkx (skimage.graph), imageio/tifffile (skimage.io),
   #    psutil/PyYAML (Test-/Konfig-Helfer von numpy/scipy), pip (nur zum Installieren)
   #  - scipy.odr: einziger Nutzer der GCC-Fortran-Laufzeit (GPL/LGPL); scipy unterstützt das Fehlen ausdrücklich
   for pkg in onnxruntime protobuf flatbuffers pymupdf4llm pymupdf-layout lxml networkx imageio tifffile psutil \

@@ -192,6 +192,19 @@ def main() -> None:
         assert "Jahresabrechnung" in d[0].get_text(), d[0].get_text()
     print("ok: erzwingen")
 
+    # XMP-Metadaten (Kopierer, viele Scanner): pikepdf bräuchte lxml, das die App nicht mitliefert (1.2.0–1.3.0 schlug
+    # jede solche PDF fehl); paperless-mrc speichert ohne die Metadaten anzufassen
+    with pymupdf.open(write_scan(tmp / "kopierer.pdf", [scan_image(rng)])) as d:
+        d.set_xml_metadata('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF '
+                           'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" '
+                           'xmlns:pdf="http://ns.adobe.com/pdf/1.3/"><pdf:Producer>Adobe PSL 1.3e for Canon'
+                           '</pdf:Producer><pdf:PDFVersion>1.4</pdf:PDFVersion></rdf:Description></rdf:RDF>'
+                           '</x:xmpmeta>')
+        d.save(tmp / "kopierer-xmp.pdf")
+    out = run_app(tmp / "kopierer-xmp.pdf", quick=profile())
+    assert (tmp / "kopierer-xmp (komprimiert).pdf").exists(), out
+    print("ok: XMP-Metadaten")
+
     # Eigenständige App: fehlende OCR-Sprache wird gemeldet, lässt sich nachladen und funktioniert danach
     if (APP / "Contents/Resources/tessdata").is_dir():
         french = write_scan(tmp / "francais.pdf", [scan_image(rng)])
