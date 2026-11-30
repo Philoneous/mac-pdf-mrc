@@ -376,9 +376,8 @@ struct ContextMenuView: View {
             })
     }
 
-    @ViewBuilder
     private func editor(_ entry: Binding<ContextEntry>) -> some View {
-        Form {
+        ProfileForm(profile: entry.profile) {
             Section("Entry") {
                 TextField(text: entry.name) { TipLabel("Name in the context menu", tip: "Title of the Quick Action in the Finder context menu. Each entry needs its own name; “/” and “:” are replaced.") }
                 Picker(selection: entry.action) {
@@ -394,9 +393,6 @@ struct ContextMenuView: View {
                 .fixedSize()
             }
         }
-        .formStyle(.grouped)
-        .frame(height: 170)
-        ProfileForm(profile: entry.profile)
     }
 
     private func add() {
@@ -563,11 +559,20 @@ struct LanguageStatus: View {
 
 // MARK: - Einstellungen eines Profils (Tooltips = Erklärungen aus dem README)
 
-struct ProfileForm: View {
+extension ProfileForm where Header == EmptyView {
+    init(profile: Binding<Profile>) {
+        self.init(profile: profile) { EmptyView() }
+    }
+}
+
+/// header: Sektionen vor den Einstellungen im selben Formular (Kontextmenü: Name, Aktion, Einstellungen kopieren).
+struct ProfileForm<Header: View>: View {
     @Binding var profile: Profile
+    @ViewBuilder var header: Header
 
     var body: some View {
         Form {
+            header
             Section("Page selection") {
                 Toggle(isOn: $profile.mixedPdfs) { TipLabel("Also process PDFs with digital pages", tip: "Also compresses the scanned pages of PDFs that contain digital pages as well (e.g. a scan with a generated cover page); digital pages stay unchanged. Off: only PDFs that consist entirely of scans are processed. Default: on.") }
                 Toggle(isOn: $profile.skipPhotos) { TipLabel("Leave photo pages unchanged", tip: "MRC visibly degrades photos, so pages recognized as photos stay unchanged. Default: on.") }
