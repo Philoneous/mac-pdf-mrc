@@ -7,6 +7,8 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+## 1.4.0 – 2026-11-30
+
 - Context menu: create your own entries, each with its own name, action (compress, or compress and send to Paperless) and settings, and copy settings from "Convert manually" or another entry. The previous fixed entries become editable entries with their settings.
 - Progress bar with the finished pages when converting manually and for each job in the menu bar.
 
