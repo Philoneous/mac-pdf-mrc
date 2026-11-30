@@ -7,6 +7,8 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+## 1.3.1 – 2026-11-30
+
 - PDFs with XMP metadata, written by many office copiers and scanners, are compressed again instead of failing with "While trying to update XMP metadata" (broken since 1.2.0).
 
 ## 1.3.0 – 2026-11-30
