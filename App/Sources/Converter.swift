@@ -314,10 +314,15 @@ enum Converter {
             return Date().timeIntervalSince(last)
         }
 
+        /// Ausgabe ohne die Fortschrittszeilen (gehören nicht ins Protokoll).
         var text: String {
             lock.lock()
             defer { lock.unlock() }
-            return String(decoding: data, as: UTF8.self)
+            let all = String(decoding: data, as: UTF8.self)
+            guard progress != nil else { return all }
+            return all.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.hasPrefix("paperless-mrc-progress: ") }
+                .joined(separator: "\n")
         }
     }
 

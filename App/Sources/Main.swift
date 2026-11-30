@@ -40,7 +40,8 @@ enum Main {
         case "--kontextmenue": Direct.run(.compress, files)
         case "--paperless": Direct.run(.send, files)
         case "--paperless-komprimiert": Direct.run(.compressAndSend, files)
-        case "--schnellaktionen-einrichten": QuickAction.setUp()
+        case "--schnellaktionen-einrichten":
+            QuickAction.setUp().forEach { FileHandle.standardError.write(Data("\($0)\n".utf8)) }
         case "--sprachen-laden":
             for code in files {
                 do {

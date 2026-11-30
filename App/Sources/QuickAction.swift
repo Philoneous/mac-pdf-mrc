@@ -16,7 +16,9 @@ struct QuickAction {
 
     /// Beim Start der App (und vom Installer): „Send to Paperless“ neu schreiben (aktueller Pfad der App, Menütitel in
     /// der Systemsprache); die festen Komprimier-Schnellaktionen bis 1.3 durch eigene Einträge ersetzen.
-    static func setUp() {
+    /// Rückgabe: Meldungen zu Einträgen, die nicht eingerichtet werden konnten.
+    @discardableResult
+    static func setUp() -> [String] {
         if send.migrateLegacy() || send.isInstalled {
             try? send.setInstalled(true)
         }
@@ -24,8 +26,10 @@ struct QuickAction {
         for fixed in [compress, compressAndSend] {
             fixed.removeFixed()
         }
-        ContextEntries.sync(AppSettings.load().entries)
+        let problems = ContextEntries.sync(AppSettings.load().entries)
         UserDefaults.standard.set(true, forKey: "quickActionsSetUp")
+        UserDefaults.standard.set(true, forKey: "contextEntriesSetUp")
+        return problems
     }
 
     private var fileName: String { "\(name).workflow" }
@@ -140,6 +144,12 @@ enum ContextEntries {
         return plist[ownerKey] as? String
     }
 
+    /// Ist für den Eintrag eine Schnellaktion eingerichtet?
+    static func isInstalled(_ id: UUID) -> Bool {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: QuickAction.services.path)) ?? []
+        return files.contains { $0.hasSuffix(".workflow") && owner(QuickAction.services.appendingPathComponent($0)) == id.uuidString }
+    }
+
     /// Dateiname im Dienste-Ordner; „/“ und „:“ sind dort nicht erlaubt.
     static func fileName(_ name: String) -> String {
         var clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
@@ -164,7 +174,15 @@ enum ContextEntries {
         }
         var problems: [String] = []
         var used = Set<String>()
-        for entry in wanted {
+        // Bei gleichem Namen behält der Eintrag, dem die Schnellaktion schon gehört, sie; sonst der obere
+        let owns = { (entry: ContextEntry) in
+            ContextEntries.owner(services.appendingPathComponent(ContextEntries.fileName(entry.name))) == entry.id.uuidString
+        }
+        for entry in wanted.filter(owns) + wanted.filter({ !owns($0) }) {
+            guard !entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                problems.append(L("An entry without a name is not shown in the context menu."))
+                continue
+            }
             let file = fileName(entry.name)
             guard used.insert(file.lowercased()).inserted else {
                 problems.append(L("“%@”: another entry has the same name.", entry.name))

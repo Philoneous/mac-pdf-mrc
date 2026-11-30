@@ -242,5 +242,6 @@
 "Your own entries in the Finder context menu: right-click one or more PDFs → Quick Actions. Each entry has its own name, action and settings; each result appears as a notification." = "Eigene Einträge im Kontextmenü des Finders: Rechtsklick auf eine oder mehrere PDFs → Schnellaktionen. Jeder Eintrag hat eigenen Namen, eigene Aktion und eigene Einstellungen; jedes Ergebnis erscheint als Mitteilung.";
 "“%@”: %@" = "„%@“: %@";
 "“%@”: a Quick Action with this name already exists." = "„%@“: Eine Schnellaktion mit diesem Namen gibt es schon.";
+"An entry without a name is not shown in the context menu." = "Ein Eintrag ohne Namen erscheint nicht im Kontextmenü.";
 "“%@”: another entry has the same name." = "„%@“: Ein anderer Eintrag hat denselben Namen.";
 "“Compress”: creates the compressed PDF as set under Output. “Compress and send to Paperless”: compresses a copy and sends it to the Paperless server from the Paperless tab (or the original, if it cannot be made smaller); the file on your Mac stays unchanged." = "„Komprimieren“: erzeugt die komprimierte PDF wie unter Ausgabe eingestellt. „Komprimieren und an Paperless senden“: komprimiert eine Kopie und sendet sie an den Paperless-Server aus dem Bereich Paperless (oder das Original, wenn es nicht kleiner wird); die Datei auf deinem Mac bleibt unverändert.";
