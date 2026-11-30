@@ -351,6 +351,7 @@ struct ContextMenuView: View {
         }
         .onAppear {
             if selection == nil { selection = store.settings.entries.first?.id }
+            problems = ContextEntries.sync(store.settings.entries)  // auch Probleme vom Start der App zeigen
         }
         // Schnellaktionen nachziehen, kurz nach der letzten Änderung (nicht bei jedem Tastendruck im Namen)
         .onChange(of: installed) { _ in

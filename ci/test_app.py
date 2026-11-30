@@ -161,6 +161,52 @@ def main() -> None:
     assert WORKFLOW.exists() and not german.exists(), sorted(p.name for p in services.iterdir())
     print("ok: Standardeintrag deutsch")
 
+    # Update von ≤ 1.3 ohne Einstellungsdatei: dort ausgeschaltete Schnellaktion bleibt aus, eingeschaltete bleibt an
+    domain = "io.github.philoneous.mac-pdf-mrc"
+    for fixed in (False, True):
+        SETTINGS.unlink(missing_ok=True)
+        shutil.rmtree(WORKFLOW, ignore_errors=True)
+        if fixed:
+            shutil.copytree(RESOURCES / "Compress PDF (MRC).workflow", WORKFLOW)
+        subprocess.run(["defaults", "write", domain, "quickActionsSetUp", "-bool", "true"], check=True)
+        subprocess.run(["defaults", "delete", domain, "contextEntriesSetUp"], check=False)
+        subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
+        stored = json.loads(SETTINGS.read_text())
+        assert [(e["id"], e["enabled"]) for e in stored["entries"]] == [(COMPRESS_ID, fixed)], stored
+        assert WORKFLOW.exists() == fixed, sorted(p.name for p in services.iterdir())
+        assert not fixed or workflow_info(WORKFLOW)["PDFMRCEntry"] == COMPRESS_ID
+    print("ok: Update ohne Einstellungsdatei")
+
+    # Umbenennen: alte Schnellaktion verschwindet. Gleicher Name: der bisherige Inhaber behält die Schnellaktion, der
+    # andere Eintrag wird gemeldet. Leerer Name und fremde Schnellaktion gleichen Namens werden gemeldet, die fremde
+    # bleibt unangetastet.
+    a, b = "6F0E2B8C-1D3A-4C5B-9E7F-000000000110", "6F0E2B8C-1D3A-4C5B-9E7F-000000000111"
+
+    def set_entries(*items) -> str:
+        SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
+            {"id": i, "name": n, "action": "compress", "enabled": True, "profile": profile()} for i, n in items]}))
+        res = subprocess.run([str(BIN), "--schnellaktionen-einrichten"], capture_output=True, text=True, timeout=60)
+        assert res.returncode == 0, res
+        return res.stderr
+
+    assert set_entries((a, "Alt"), (b, "Zweiter")) == ""
+    assert workflow_info(services / "Alt.workflow")["PDFMRCEntry"] == a
+    assert set_entries((a, "Neu"), (b, "Zweiter")) == ""
+    assert not (services / "Alt.workflow").exists(), sorted(p.name for p in services.iterdir())
+    assert workflow_info(services / "Neu.workflow")["PDFMRCEntry"] == a
+    err = set_entries((b, "Neu"), (a, "Neu"))  # b steht oben, „Neu“ gehört aber schon a
+    assert workflow_info(services / "Neu.workflow")["PDFMRCEntry"] == a, err
+    assert "“Neu”: another entry has the same name." in err and not (services / "Zweiter.workflow").exists(), err
+    foreign = services / "Fremd.workflow"
+    shutil.copytree(RESOURCES / "Send to Paperless.workflow", foreign)
+    err = set_entries((a, "Fremd"), (b, "  "))
+    assert "“Fremd”: a Quick Action with this name already exists." in err, err
+    assert "An entry without a name is not shown in the context menu." in err, err
+    assert "PDFMRCEntry" not in workflow_info(foreign) and not (services / "Neu.workflow").exists()
+    assert not [p.name for p in services.iterdir() if p.name.startswith("PDF MRC")], sorted(services.iterdir())
+    shutil.rmtree(foreign)
+    print("ok: umbenennen, gleicher und leerer Name, fremde Schnellaktion")
+
     # Kopie: Scan wird komprimiert, leere Seite entfernt, Original unverändert; digitale PDF ohne Ergebnis
     scan = write_scan(tmp / "Brief ä.pdf", [scan_image(rng), blank_image(rng)])
     digital = tmp / "digital.pdf"
@@ -385,12 +431,41 @@ def main() -> None:
         time.sleep(2)
     print("ok: eigener Eintrag")
 
+    # Ende zu Ende wie ein Klick im Finder: automator führt die erzeugte Schnellaktion aus (prüft den von der App
+    # geänderten Workflow: Befehl, Info.plist)
+    automator = shutil.which("automator")
+    if automator:
+        SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
+            {"id": entry_id, "name": "Über Finder", "action": "compress", "enabled": True,
+             "profile": profile(suffix=" (finder)")}]}))
+        subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
+        finder = write_scan(tmp / "finder.pdf", [scan_image(rng)])
+        res = subprocess.run([automator, "-i", str(finder), str(services / "Über Finder.workflow")],
+                             capture_output=True, text=True, timeout=180)
+        print(res.stdout, res.stderr)
+        assert res.returncode == 0, res
+        result = tmp / "finder (finder).pdf"
+        deadline = time.time() + 300
+        while not result.exists() and time.time() < deadline:
+            time.sleep(2)
+        assert result.exists(), sorted(p.name for p in tmp.iterdir())
+        deadline = time.time() + 60
+        while app_running() and time.time() < deadline:
+            time.sleep(2)
+        print("ok: Schnellaktion über automator")
+    else:
+        print("Hinweis: automator fehlt, Prüfung übersprungen")
+
     # Fortschritt je Seite (paperless-mrc: MRC_PROGRESS); auf der Kommandozeile auf stderr
     pages = write_scan(tmp / "fortschritt.pdf", [scan_image(rng), scan_image(rng)])
     SETTINGS.write_text(json.dumps({"manual": profile(), "quickAction": profile()}))
     res = subprocess.run([str(BIN), "--kontextmenue", str(pages)], capture_output=True, text=True, timeout=900)
     steps = [line for line in res.stderr.splitlines() if line.startswith("fortschritt.pdf: ")]
     assert steps == ["fortschritt.pdf: 0 %", "fortschritt.pdf: 50 %", "fortschritt.pdf: 100 %"], res.stderr
+    # Fortschrittszeilen gehören nicht ins Protokoll (Anzeige, Verlauf)
+    assert res.stdout.strip() and "paperless-mrc-progress" not in res.stdout, res.stdout
+    latest = json.loads(HISTORY.read_text())[0]
+    assert latest["source"] == str(pages) and "paperless-mrc-progress" not in latest["log"], latest["log"]
     print("ok: Fortschritt")
 
 

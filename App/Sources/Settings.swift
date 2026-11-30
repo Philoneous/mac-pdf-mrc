@@ -233,8 +233,10 @@ struct AppSettings: Codable, Equatable {
             let legacy = try decoder.container(keyedBy: LegacyKeys.self)
             let profile = try legacy.decodeIfPresent(Profile.self, forKey: .quickAction) ?? Profile()
             let firstRun = !UserDefaults.standard.bool(forKey: "quickActionsSetUp")
+            let compressOn = firstRun || QuickAction.compress.isInstalledAnyName
+                || ContextEntries.isInstalled(ContextEntry.compressID)
             entries = [ContextEntry(id: ContextEntry.compressID, name: L("Compress PDF (MRC)"),
-                                    enabled: firstRun || QuickAction.compress.isInstalledAnyName, profile: profile)]
+                                    enabled: compressOn, profile: profile)]
             if QuickAction.compressAndSend.isInstalledAnyName {
                 entries.append(ContextEntry(id: ContextEntry.compressAndSendID, name: L("Compress and Send to Paperless"),
                                             action: .compressAndSend, profile: profile))
@@ -251,24 +253,28 @@ struct AppSettings: Codable, Equatable {
     static let url = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/mac-pdf-mrc/settings.json")
 
+    /// Ohne Einstellungsdatei nach Einrichtung durch eine Version bis 1.3: wie eine Datei ohne „entries“ lesen, damit
+    /// eine dort ausgeschaltete Schnellaktion ausgeschaltet bleibt (die Standardwerte hätten sie eingeschaltet).
+    private static var setUpBefore14: Bool {
+        UserDefaults.standard.bool(forKey: "quickActionsSetUp") && !UserDefaults.standard.bool(forKey: "contextEntriesSetUp")
+    }
+
     static func load() -> AppSettings {
-        guard let data = try? Data(contentsOf: url),
+        guard let data = (try? Data(contentsOf: url)) ?? (setUpBefore14 ? Data("{}".utf8) : nil),
               let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else { return AppSettings() }
         return settings
     }
 
-    /// Einstellungen bis 1.3 (ohne „entries“): übernommene Einträge einmal speichern, bevor die festen Schnellaktionen
-    /// entfernt werden. Ohne Einstellungsdatei nur, wenn feste Schnellaktionen eingerichtet waren.
+    /// Einstellungen bis 1.3 (ohne „entries“, auch ohne Datei): übernommene Einträge einmal speichern, bevor die festen
+    /// Schnellaktionen entfernt werden.
     static func migrateFile() {
-        var data = try? Data(contentsOf: url)
-        if data == nil {
-            guard QuickAction.compress.isInstalledAnyName || QuickAction.compressAndSend.isInstalledAnyName else { return }
-            data = Data("{}".utf8)
+        if let data = try? Data(contentsOf: url) {
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["entries"] == nil
+            else { return }
+        } else if !setUpBefore14 {
+            return
         }
-        guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              json["entries"] == nil,
-              let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else { return }
-        try? settings.save()
+        try? load().save()
     }
 
     func save() throws {

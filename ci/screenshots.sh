@@ -21,6 +21,20 @@ shot() {
 }
 
 shot umwandeln
+# Kontextmenü mit mehreren Einträgen: einer ausgeschaltet, einer sendet an Paperless (übrige Einstellungen bleiben)
+/usr/bin/python3 - <<'EOF'
+import json, pathlib
+path = pathlib.Path.home() / "Library/Application Support/mac-pdf-mrc/settings.json"
+settings = json.loads(path.read_text()) if path.exists() else {}
+settings.pop("quickAction", None)
+settings["entries"] = [
+    {"id": "A1C0E4F2-0000-4000-8000-000000000001", "name": "Compress PDF (MRC)", "action": "compress", "enabled": True},
+    {"id": "6F0E2B8C-1D3A-4C5B-9E7F-000000000201", "name": "Small for email", "action": "compress", "enabled": True},
+    {"id": "6F0E2B8C-1D3A-4C5B-9E7F-000000000202", "name": "Compress and Send to Paperless",
+     "action": "compressAndSend", "enabled": False}]
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(settings))
+EOF
 shot kontextmenue
 shot paperless
 shot verlauf
