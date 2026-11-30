@@ -160,21 +160,92 @@ struct Profile: Codable, Equatable {
     }
 }
 
-/// Zwei Profile: manuelle Umwandlung in der App und Finder-Schnellaktion.
+/// Eigener Eintrag im Finder-Kontextmenü (Schnellaktion): Name = Menütitel, Aktion und eigene Einstellungen.
+struct ContextEntry: Codable, Equatable, Identifiable {
+    enum Action: String, Codable, CaseIterable {
+        case compress         // komprimieren (Ausgabe wie in den Einstellungen)
+        case compressAndSend  // komprimieren und an Paperless senden (lokale Datei bleibt)
+
+        var title: String {
+            switch self {
+            case .compress: return L("Compress")
+            case .compressAndSend: return L("Compress and send to Paperless")
+            }
+        }
+
+        var kind: JobKind { self == .compress ? .compress : .compressAndSend }
+    }
+
+    var id = UUID()
+    var name: String
+    var action = Action.compress
+    var enabled = true
+    var profile = Profile()
+
+    init(id: UUID = UUID(), name: String, action: Action = .compress, enabled: Bool = true,
+         profile: Profile = Profile()) {
+        self.id = id
+        self.name = name
+        self.action = action
+        self.enabled = enabled
+        self.profile = profile
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "PDF MRC"
+        action = try c.decodeIfPresent(Action.self, forKey: .action) ?? .compress
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        profile = try c.decodeIfPresent(Profile.self, forKey: .profile) ?? Profile()
+    }
+
+    /// Feste Kennungen für die bis 1.3 festen Einträge: Einstellungen und Schnellaktionen, die getrennt voneinander
+    /// übernommen werden (App-Oberfläche, Start), meinen so denselben Eintrag.
+    static let compressID = UUID(uuidString: "A1C0E4F2-0000-4000-8000-000000000001")!
+    static let compressAndSendID = UUID(uuidString: "A1C0E4F2-0000-4000-8000-000000000002")!
+
+    static var standard: ContextEntry { ContextEntry(id: compressID, name: L("Compress PDF (MRC)")) }
+}
+
+/// Manuelle Umwandlung, eigene Kontextmenü-Einträge, Paperless.
 /// Gespeichert als JSON, damit auch der Aufruf aus dem Kontextmenü sie lesen kann.
 struct AppSettings: Codable, Equatable {
     var manual = Profile()
-    var quickAction = Profile()
+    var entries = [ContextEntry.standard]
     var paperlessURL = ""  // API-Token liegt im Schlüsselbund (PaperlessToken)
 
     init() {}
 
-    /// Fehlende Schlüssel (ältere Version) erhalten den Standardwert.
+    private enum LegacyKeys: String, CodingKey {
+        case quickAction  // bis 1.3: ein Profil für „Compress PDF (MRC)“ und „Compress and Send to Paperless“
+    }
+
+    /// Fehlende Schlüssel (ältere Version) erhalten den Standardwert. Ohne „entries“ (bis 1.3) werden die festen
+    /// Einträge übernommen: mit ihrem bisherigen Profil, eingeschaltet, wenn ihre Schnellaktion eingerichtet war.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         manual = try c.decodeIfPresent(Profile.self, forKey: .manual) ?? Profile()
-        quickAction = try c.decodeIfPresent(Profile.self, forKey: .quickAction) ?? Profile()
         paperlessURL = try c.decodeIfPresent(String.self, forKey: .paperlessURL) ?? ""
+        if let entries = try c.decodeIfPresent([ContextEntry].self, forKey: .entries) {
+            self.entries = entries
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+            let profile = try legacy.decodeIfPresent(Profile.self, forKey: .quickAction) ?? Profile()
+            let firstRun = !UserDefaults.standard.bool(forKey: "quickActionsSetUp")
+            entries = [ContextEntry(id: ContextEntry.compressID, name: L("Compress PDF (MRC)"),
+                                    enabled: firstRun || QuickAction.compress.isInstalledAnyName, profile: profile)]
+            if QuickAction.compressAndSend.isInstalledAnyName {
+                entries.append(ContextEntry(id: ContextEntry.compressAndSendID, name: L("Compress and Send to Paperless"),
+                                            action: .compressAndSend, profile: profile))
+            }
+        }
+    }
+
+    /// Profil für Aufträge ohne Eintrag (Kommandozeile, Schnellaktionen bis 1.3): erster Eintrag mit dieser Aktion,
+    /// sonst der erste Eintrag, sonst Standard.
+    func profile(for kind: JobKind) -> Profile {
+        (entries.first { $0.action.kind == kind } ?? entries.first)?.profile ?? Profile()
     }
 
     static let url = FileManager.default.homeDirectoryForCurrentUser
@@ -184,6 +255,20 @@ struct AppSettings: Codable, Equatable {
         guard let data = try? Data(contentsOf: url),
               let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else { return AppSettings() }
         return settings
+    }
+
+    /// Einstellungen bis 1.3 (ohne „entries“): übernommene Einträge einmal speichern, bevor die festen Schnellaktionen
+    /// entfernt werden. Ohne Einstellungsdatei nur, wenn feste Schnellaktionen eingerichtet waren.
+    static func migrateFile() {
+        var data = try? Data(contentsOf: url)
+        if data == nil {
+            guard QuickAction.compress.isInstalledAnyName || QuickAction.compressAndSend.isInstalledAnyName else { return }
+            data = Data("{}".utf8)
+        }
+        guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["entries"] == nil,
+              let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else { return }
+        try? settings.save()
     }
 
     func save() throws {

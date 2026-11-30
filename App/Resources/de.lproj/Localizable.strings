@@ -21,7 +21,6 @@
 "Added to Paperless (document #%lld)" = "In Paperless angelegt (Dokument #%lld)";
 "Added to the file name of the copy, e.g. “Invoice (compressed).pdf”." = "Wird an den Dateinamen der Kopie angehängt, z. B. „Rechnung (komprimiert).pdf“.";
 "Address of your Paperless-ngx server, e.g. https://paperless.example.com. When away from home, use HTTPS (e.g. a reverse proxy with a certificate) or a VPN. Self-signed certificates are not supported." = "Adresse deines Paperless-ngx-Servers, z. B. https://paperless.example.com. Von unterwegs HTTPS (z. B. Reverse Proxy mit Zertifikat) oder ein VPN nutzen. Selbstsignierte Zertifikate werden nicht unterstützt.";
-"Adds the Quick Action to the Finder context menu: right-click one or more PDFs → Quick Actions → “Compress PDF (MRC)”. It uses the settings in this tab; each result appears as a notification." = "Fügt die Schnellaktion dem Finder-Kontextmenü hinzu: Rechtsklick auf eine oder mehrere PDFs → Schnellaktionen → „PDF komprimieren (MRC)“. Sie nutzt die Einstellungen in diesem Reiter; jedes Ergebnis erscheint als Mitteilung.";
 "Also compresses the scanned pages of PDFs that contain digital pages as well (e.g. a scan with a generated cover page); digital pages stay unchanged. Off: only PDFs that consist entirely of scans are processed. Default: on." = "Komprimiert auch die gescannten Seiten von PDFs, die zusätzlich digitale Seiten enthalten (z. B. ein Scan mit erzeugtem Deckblatt); digitale Seiten bleiben unverändert. Aus: nur PDFs, die ausschließlich aus Scans bestehen, werden bearbeitet. Standard: an.";
 "Also process PDFs with digital pages" = "Auch PDFs mit digitalen Seiten bearbeiten";
 "API token" = "API-Token";
@@ -56,7 +55,6 @@
 "Converts the selected PDF with the settings above. The original stays unchanged unless “Replace the original” is selected." = "Wandelt die gewählte PDF mit den Einstellungen oben um. Das Original bleibt unverändert, außer „Original ersetzen“ ist gewählt.";
 "Copies the full log of this conversion to the clipboard." = "Kopiert das vollständige Protokoll dieser Umwandlung in die Zwischenablage.";
 "Copy Log" = "Protokoll kopieren";
-"Copy settings from “Convert manually”" = "Einstellungen aus „Manuell umwandeln“ übernehmen";
 "Date" = "Datum";
 "Decides which pixels go into the sharp text layer at full resolution; everything else ends up in the lower-resolution background. Range 0.1–1.0: smaller = faint text and thin lines also stay sharp, but more specks of dirt are kept; 1.0 = setting of the underlying tool recode_pdf, faint text may become blurry. Default: 0.5." = "Entscheidet, welche Pixel in die scharfe Textebene in voller Auflösung kommen; alles andere landet im niedriger aufgelösten Hintergrund. Bereich 0,1–1,0: kleiner = auch blasse Schrift und dünne Linien bleiben scharf, aber mehr Schmutzpunkte bleiben erhalten; 1,0 = Einstellung des zugrunde liegenden Werkzeugs recode_pdf, blasse Schrift kann unscharf werden. Standard: 0,5.";
 "Deskew" = "Schräglage begradigen";
@@ -137,7 +135,6 @@
 "PDF MRC is free. If it saves you time or storage, you can support its development with a small contribution." = "PDF MRC ist kostenlos. Wenn dir die App Zeit oder Speicherplatz spart, kannst du die Entwicklung mit einem kleinen Beitrag unterstützen.";
 "Photo below confident words" = "Foto unter sicher erkannten Wörtern";
 "Quality and size" = "Qualität und Größe";
-"Quick Action that compresses on the Mac first (settings from the “Context menu” tab) and sends the result – or the original if it cannot be made smaller. Useful with a slow server or a slow upload." = "Schnellaktion, die zuerst auf dem Mac komprimiert (Einstellungen aus dem Reiter „Kontextmenü“) und das Ergebnis sendet – oder das Original, wenn es sich nicht verkleinern lässt. Sinnvoll bei langsamem Server oder langsamem Upload.";
 "Quick Action that sends the PDF unchanged. Paperless compresses it on the server (if paperless-mrc is installed there)." = "Schnellaktion, die die PDF unverändert sendet. Paperless komprimiert sie auf dem Server (wenn dort paperless-mrc installiert ist).";
 "Quits PDF MRC and opens it again. Not possible while conversions are running." = "Beendet PDF MRC und öffnet es erneut. Nicht möglich, solange Umwandlungen laufen.";
 "Width of the sharpening in pixels at 200 dpi; scaled with the resolution of the scan. Range 0.5–5: small = only fine edges, thin strokes can break up; large = visible halos around letters. Default: 1.5." = "Breite des Nachschärfens in Pixeln bei 200 dpi; wird mit der Auflösung des Scans skaliert. Bereich 0,5–5: klein = nur feine Kanten, dünne Striche können aufbrechen; groß = sichtbare Lichthöfe um die Buchstaben. Standard: 1,5.";
@@ -150,7 +147,6 @@
 "Removes all entries from the history. Converted files are not affected." = "Entfernt alle Einträge aus dem Verlauf. Umgewandelte Dateien bleiben unberührt.";
 "Removes scanned pages without content, e.g. empty back sides from duplex scanning. Digital pages are never removed. Default: on." = "Entfernt gescannte Seiten ohne Inhalt, z. B. leere Rückseiten beim beidseitigen Scannen. Digitale Seiten werden nie entfernt. Standard: an.";
 "Replace the original (original goes to the Trash)" = "Original ersetzen (Original in den Papierkorb)";
-"Replaces the settings in this tab with those from the “Convert manually” tab." = "Ersetzt die Einstellungen in diesem Reiter durch die aus dem Reiter „Manuell umwandeln“.";
 "Resets all settings in this tab to their defaults." = "Setzt alle Einstellungen in diesem Reiter auf die Standardwerte zurück.";
 "Resolution at which vectorized scans are turned into an image; with “Render every page as a scan” also the upper limit for those pages. Choice 200–600 dpi: 200 = smallest and fastest; 600 = sharpest for very small print, but larger and slower. Default: 300 dpi." = "Auflösung, mit der vektorisierte Scans in ein Bild umgewandelt werden; mit „Jede Seite wie einen Scan rendern“ auch die Obergrenze für diese Seiten. Auswahl 200–600 dpi: 200 = am kleinsten und schnellsten; 600 = am schärfsten bei sehr kleiner Schrift, aber größer und langsamer. Standard: 300 dpi.";
 "Resolution of the background layer (paper, colored areas, pictures on the page) relative to the scan; text and lines always keep full resolution. Choice full to 1/4: full = best colors and pictures, files about 1.7 times as large, text no more readable; 1/4 = smallest, colored areas and pictures become blocky. Default: 1/2." = "Auflösung der Hintergrundebene (Papier, Farbflächen, Bilder auf der Seite) im Verhältnis zum Scan; Schrift und Linien behalten immer die volle Auflösung. Auswahl voll bis 1/4: voll = beste Farben und Bilder, Dateien etwa 1,7-mal so groß, Schrift nicht besser lesbar; 1/4 = am kleinsten, Farbflächen und Bilder werden blockig. Standard: 1/2.";
@@ -158,7 +154,6 @@
 "Restore defaults" = "Standardwerte wiederherstellen";
 "Result" = "Ergebnis";
 "result not smaller (%lld KB) – unchanged" = "Ergebnis nicht kleiner (%lld KB) – unverändert";
-"Right-click one or more PDFs in the Finder → Quick Actions. The settings below apply (also to “Compress and Send to Paperless”); each result appears as a notification." = "Im Finder Rechtsklick auf eine oder mehrere PDFs → Schnellaktionen. Es gelten die Einstellungen unten (auch für „Komprimieren und an Paperless senden“); jedes Ergebnis erscheint als Mitteilung.";
 "Rotate pages automatically" = "Seiten automatisch drehen";
 "Save and test connection" = "Speichern und Verbindung testen";
 "Save as a copy next to the original" = "Als Kopie neben dem Original speichern";
@@ -175,7 +170,6 @@
 "Sharpens the scan before compressing so that faint, thin text stays crisp and complete. Range 0–300 %: 0 = off, faint text can look patchy; high values make text bolder but also emphasize noise and stains – from 200 % text recognition makes slightly more errors. Default: 150 %." = "Schärft den Scan vor dem Komprimieren nach, damit blasse, dünne Schrift scharf und vollständig bleibt. Bereich 0–300 %: 0 = aus, blasse Schrift kann fleckig wirken; hohe Werte machen Schrift kräftiger, verstärken aber auch Rauschen und Flecken – ab 200 % macht die Texterkennung etwas mehr Fehler. Standard: 150 %.";
 "Show History" = "Verlauf zeigen";
 "Show in Finder" = "Im Finder zeigen";
-"Show “Compress PDF (MRC)” in the Finder context menu" = "„PDF komprimieren (MRC)“ im Finder-Kontextmenü anzeigen";
 "Simultaneous pages: %lld" = "Gleichzeitige Seiten: %lld";
 "Simultaneous pages: automatic" = "Gleichzeitige Seiten: automatisch";
 "Size" = "Größe";
@@ -196,7 +190,6 @@
 "text recognized with Tesseract" = "Text mit Tesseract erkannt";
 "The app checks when it starts – also when a Quick Action starts it in the background – and every four hours while it is running. Automatically downloaded updates are installed when the app quits." = "Die App sucht beim Start – auch wenn eine Schnellaktion sie im Hintergrund startet – und alle vier Stunden, solange sie läuft. Automatisch geladene Updates werden beim Beenden der App installiert.";
 "The file name suffix must not be empty." = "Der Namenszusatz darf nicht leer sein.";
-"The file on your Mac always stays unchanged. Compression uses the settings in the “Context menu” tab; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears as a notification." = "Die Datei auf dem Mac bleibt immer unverändert. Beim Komprimieren gelten die Einstellungen im Reiter „Kontextmenü“; Paperless komprimiert eine so gesendete Datei nicht noch einmal. Das Ergebnis (angelegtes Dokument, Duplikat oder Fehler) erscheint als Mitteilung.";
 "The last %lld conversions are kept." = "Die letzten %lld Umwandlungen werden aufbewahrt.";
 "The new language is used after a restart." = "Die neue Sprache gilt nach einem Neustart.";
 "This installation was built with the Homebrew installer and is updated by running install.sh again." = "Diese Installation wurde mit dem Homebrew-Installer gebaut und wird durch erneutes Ausführen von install.sh aktualisiert.";
@@ -212,7 +205,6 @@
 "Version %@ (build %@)" = "Version %@ (Build %@)";
 "Waiting…" = "Wartet …";
 "with paperless-mrc %@" = "mit paperless-mrc %@";
-"“Compress and Send to Paperless”" = "„Komprimieren und an Paperless senden“";
 "“Send to Paperless” (original)" = "„An Paperless senden“ (Original)";
 "Third-party notices…" = "Hinweise zu Drittkomponenten…";
 "Lists every bundled component with its version, license and where to get the source code." = "Listet jede mitgelieferte Komponente mit Version, Lizenz und Bezugsquelle des Quellcodes auf.";
@@ -229,3 +221,26 @@
 "Size that implausibly large pages are scaled down to. A4: Europe and most other countries; US Letter (8.5 × 11 in): USA, Canada; US Legal (8.5 × 14 in): US legal documents. Default: A4." = "Format, auf das unplausibel große Seiten verkleinert werden. A4: Europa und die meisten anderen Länder; US Letter (8,5 × 11 Zoll): USA, Kanada; US Legal (8,5 × 14 Zoll): US-Rechtsdokumente. Standard: A4.";
 "A4 (default)" = "A4 (Standard)";
 "No progress for %lld minutes – conversion stopped, file unchanged." = "%lld Minuten ohne Fortschritt – Umwandlung abgebrochen, Datei unverändert.";
+
+/* Eigene Kontextmenü-Einträge, Fortschritt (1.4) */
+"Adds a new entry with the default settings." = "Fügt einen neuen Eintrag mit den Standardeinstellungen hinzu.";
+"Compress" = "Komprimieren";
+"Compress and send to Paperless" = "Komprimieren und an Paperless senden";
+"Converting… %lld %%" = "Wird umgewandelt … %lld %%";
+"Copy settings from…" = "Einstellungen kopieren von …";
+"Entry" = "Eintrag";
+"Name in the context menu" = "Name im Kontextmenü";
+"New entry" = "Neuer Eintrag";
+"New entry %lld" = "Neuer Eintrag %lld";
+"Removes the selected entry and its Quick Action." = "Entfernt den ausgewählten Eintrag und seine Schnellaktion.";
+"Replaces this entry’s settings with those of “Convert manually” or another entry." = "Ersetzt die Einstellungen dieses Eintrags durch die von „Manuell umwandeln“ oder eines anderen Eintrags.";
+"Select an entry to edit its name, action and settings." = "Eintrag auswählen, um Name, Aktion und Einstellungen zu bearbeiten.";
+"Shows this entry in the Finder context menu." = "Zeigt diesen Eintrag im Kontextmenü des Finders.";
+"This context menu entry no longer exists. Please set it up again in the “Context menu” tab." = "Diesen Kontextmenü-Eintrag gibt es nicht mehr. Bitte im Bereich „Kontextmenü“ neu einrichten.";
+"Title of the Quick Action in the Finder context menu. Each entry needs its own name; “/” and “:” are replaced." = "Titel der Schnellaktion im Kontextmenü des Finders. Jeder Eintrag braucht einen eigenen Namen; „/“ und „:“ werden ersetzt.";
+"To compress on the Mac before sending (useful with a slow server or upload), add an entry with the action “Compress and send to Paperless” in the “Context menu” tab. The file on your Mac always stays unchanged; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears as a notification." = "Um vor dem Senden auf dem Mac zu komprimieren (nützlich bei langsamem Server oder Upload), im Bereich „Kontextmenü“ einen Eintrag mit der Aktion „Komprimieren und an Paperless senden“ anlegen. Die Datei auf deinem Mac bleibt immer unverändert; Paperless komprimiert eine so gesendete Datei nicht ein zweites Mal. Das Ergebnis (hinzugefügtes Dokument, Duplikat oder Fehler) erscheint als Mitteilung.";
+"Your own entries in the Finder context menu: right-click one or more PDFs → Quick Actions. Each entry has its own name, action and settings; each result appears as a notification." = "Eigene Einträge im Kontextmenü des Finders: Rechtsklick auf eine oder mehrere PDFs → Schnellaktionen. Jeder Eintrag hat eigenen Namen, eigene Aktion und eigene Einstellungen; jedes Ergebnis erscheint als Mitteilung.";
+"“%@”: %@" = "„%@“: %@";
+"“%@”: a Quick Action with this name already exists." = "„%@“: Eine Schnellaktion mit diesem Namen gibt es schon.";
+"“%@”: another entry has the same name." = "„%@“: Ein anderer Eintrag hat denselben Namen.";
+"“Compress”: creates the compressed PDF as set under Output. “Compress and send to Paperless”: compresses a copy and sends it to the Paperless server from the Paperless tab (or the original, if it cannot be made smaller); the file on your Mac stays unchanged." = "„Komprimieren“: erzeugt die komprimierte PDF wie unter Ausgabe eingestellt. „Komprimieren und an Paperless senden“: komprimiert eine Kopie und sendet sie an den Paperless-Server aus dem Bereich Paperless (oder das Original, wenn es nicht kleiner wird); die Datei auf deinem Mac bleibt unverändert.";

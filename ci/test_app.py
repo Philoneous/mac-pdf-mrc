@@ -26,6 +26,9 @@ BIN = APP / "Contents/MacOS/pdf-mrc"
 SETTINGS = HOME / "Library/Application Support/mac-pdf-mrc/settings.json"
 HISTORY = HOME / "Library/Application Support/mac-pdf-mrc/history.json"
 WORKFLOW = HOME / "Library/Services/Compress PDF (MRC).workflow"
+RESOURCES = APP / "Contents/Resources"
+COMPRESS_ID = "A1C0E4F2-0000-4000-8000-000000000001"  # feste Kennungen der bis 1.3 festen Einträge
+COMPRESS_AND_SEND_ID = "A1C0E4F2-0000-4000-8000-000000000002"
 LETTER = ["Stadtwerke Musterstadt GmbH", "Jahresabrechnung 2025 fuer Wasser und Waerme",
           "Sehr geehrte Damen und Herren,", "der Betrag von 1.284,50 EUR wird zum 1. Dezember faellig."]
 PAPER = np.array([248, 246, 240], np.float32)
@@ -102,34 +105,61 @@ def main() -> None:
     tmp.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(1)
 
-    # Schnellaktion ist eingerichtet und ruft die App auf
-    with open(WORKFLOW / "Contents/document.wflow", "rb") as f:
-        cmd = plistlib.load(f)["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
-    assert f'"{BIN}" --auftrag compress "$@"' == cmd, cmd
-    with open(WORKFLOW / "Contents/Info.plist", "rb") as f:
-        title = plistlib.load(f)["NSServices"][0]["NSMenuItem"]["default"]
-    assert title == "Compress PDF (MRC)", title  # Runner: Systemsprache Englisch
+    # Standardeintrag ist eingerichtet und ruft die App mit seiner Kennung auf
+    assert workflow_command(WORKFLOW) == f'"{BIN}" --eintrag {COMPRESS_ID} "$@"', workflow_command(WORKFLOW)
+    assert workflow_info(WORKFLOW)["NSServices"][0]["NSMenuItem"]["default"] == "Compress PDF (MRC)"
+    assert workflow_info(WORKFLOW)["PDFMRCEntry"] == COMPRESS_ID
     print("ok: Schnellaktion eingerichtet")
 
-    # Update von ≤ 1.0.1: deutsch benannte Schnellaktion wird durch die englisch benannte ersetzt (Zustand bleibt)
-    legacy = WORKFLOW.parent / "PDF komprimieren (MRC).workflow"
-    shutil.copytree(WORKFLOW, legacy)
+    # Update von ≤ 1.3: feste Schnellaktionen (auch mit altem deutschem Dateinamen) werden zu eigenen Einträgen mit
+    # dem bisherigen Kontextmenü-Profil; Name und Zustand bleiben
+    services = WORKFLOW.parent
     shutil.rmtree(WORKFLOW)
+    shutil.copytree(RESOURCES / "Compress PDF (MRC).workflow", services / "PDF komprimieren (MRC).workflow")
+    shutil.copytree(RESOURCES / "Compress and Send to Paperless.workflow",
+                    services / "Compress and Send to Paperless.workflow")
+    old = profile(maxDpi=200)
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps({"manual": profile(), "quickAction": old}))
     subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
-    assert WORKFLOW.exists() and not legacy.exists(), sorted(p.name for p in WORKFLOW.parent.iterdir())
-    print("ok: alte Schnellaktion ersetzt")
+    names = sorted(p.name for p in services.iterdir())
+    assert not (services / "PDF komprimieren (MRC).workflow").exists(), names
+    assert workflow_info(WORKFLOW)["PDFMRCEntry"] == COMPRESS_ID, names
+    both = services / "Compress and Send to Paperless.workflow"
+    assert workflow_command(both) == f'"{BIN}" --eintrag {COMPRESS_AND_SEND_ID} "$@"', workflow_command(both)
+    stored = json.loads(SETTINGS.read_text())
+    assert "quickAction" not in stored and [e["action"] for e in stored["entries"]] == ["compress", "compressAndSend"]
+    assert all(e["profile"]["maxDpi"] == 200 and e["enabled"] for e in stored["entries"]), stored["entries"]
+    print("ok: feste Schnellaktionen übernommen")
 
-    # Deutsche Systemsprache: Menütitel deutsch, Dateiname bleibt englisch
+    # Eigene Einträge: Name = Menütitel („/“ und „:“ im Dateinamen ersetzt), ausgeschaltete ohne Schnellaktion,
+    # nicht mehr vorhandene Einträge verlieren ihre Schnellaktion
+    small, off = "6F0E2B8C-1D3A-4C5B-9E7F-000000000101", "6F0E2B8C-1D3A-4C5B-9E7F-000000000102"
+    SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
+        {"id": small, "name": "Klein: für Mail", "action": "compress", "enabled": True,
+         "profile": profile(maxDpi=150, suffix=" (klein)")},
+        {"id": off, "name": "Aus", "action": "compress", "enabled": False, "profile": profile()}]}))
+    subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
+    names = sorted(p.name for p in services.iterdir())
+    custom = services / "Klein- für Mail.workflow"
+    assert workflow_command(custom) == f'"{BIN}" --eintrag {small} "$@"', names
+    assert workflow_info(custom)["NSServices"][0]["NSMenuItem"]["default"] == "Klein: für Mail"
+    assert not (services / "Aus.workflow").exists() and not WORKFLOW.exists() and not both.exists(), names
+    print("ok: eigene Einträge eingerichtet")
+
+    # Deutsche Systemsprache: der Standardeintrag einer neuen Installation heißt deutsch
+    SETTINGS.unlink()
     subprocess.run(["defaults", "write", "io.github.philoneous.mac-pdf-mrc", "AppleLanguages", "-array", "de"], check=True)
     try:
         subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
-        with open(WORKFLOW / "Contents/Info.plist", "rb") as f:
-            title = plistlib.load(f)["NSServices"][0]["NSMenuItem"]["default"]
-        assert title == "PDF komprimieren (MRC)", title
+        german = services / "PDF komprimieren (MRC).workflow"
+        assert workflow_info(german)["NSServices"][0]["NSMenuItem"]["default"] == "PDF komprimieren (MRC)"
+        assert not custom.exists(), sorted(p.name for p in services.iterdir())
     finally:
         subprocess.run(["defaults", "delete", "io.github.philoneous.mac-pdf-mrc", "AppleLanguages"], check=False)
         subprocess.run([str(BIN), "--schnellaktionen-einrichten"], check=True, timeout=60)
-    print("ok: Menütitel deutsch")
+    assert WORKFLOW.exists() and not german.exists(), sorted(p.name for p in services.iterdir())
+    print("ok: Standardeintrag deutsch")
 
     # Kopie: Scan wird komprimiert, leere Seite entfernt, Original unverändert; digitale PDF ohne Ergebnis
     scan = write_scan(tmp / "Brief ä.pdf", [scan_image(rng), blank_image(rng)])
@@ -324,6 +354,54 @@ def main() -> None:
         print("\n".join(frames[:45]))
     assert not app_running(), "App läuft nach dem Auftrag weiter"
     print("ok: Übergabe an die App")
+
+    # Eigener Eintrag über seine Schnellaktion: dessen Einstellungen (Zusatz „ (klein)“) gelten; ein gelöschter
+    # Eintrag ergibt einen Fehler im Verlauf statt einer Umwandlung mit falschen Einstellungen
+    entry_id = "6F0E2B8C-1D3A-4C5B-9E7F-000000000103"
+    SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
+        {"id": entry_id, "name": "Klein", "action": "compress", "enabled": True,
+         "profile": profile(suffix=" (klein)")}]}))
+    own = write_scan(tmp / "eintrag.pdf", [scan_image(rng)])
+    res = subprocess.run([str(BIN), "--eintrag", entry_id, str(own)], capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res
+    result = tmp / "eintrag (klein).pdf"
+    deadline = time.time() + 300
+    while not result.exists() and time.time() < deadline:
+        time.sleep(2)
+    assert result.exists(), sorted(p.name for p in tmp.iterdir())
+    gone = "6F0E2B8C-1D3A-4C5B-9E7F-000000000199"
+    res = subprocess.run([str(BIN), "--eintrag", gone, str(own)], capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res
+    deadline = time.time() + 120
+    latest = {}
+    while time.time() < deadline:
+        latest = json.loads(HISTORY.read_text())[0]
+        if latest["status"] == "failed":
+            break
+        time.sleep(1)
+    assert latest["status"] == "failed" and "no longer exists" in latest["message"], latest
+    deadline = time.time() + 60
+    while app_running() and time.time() < deadline:
+        time.sleep(2)
+    print("ok: eigener Eintrag")
+
+    # Fortschritt je Seite (paperless-mrc: MRC_PROGRESS); auf der Kommandozeile auf stderr
+    pages = write_scan(tmp / "fortschritt.pdf", [scan_image(rng), scan_image(rng)])
+    SETTINGS.write_text(json.dumps({"manual": profile(), "quickAction": profile()}))
+    res = subprocess.run([str(BIN), "--kontextmenue", str(pages)], capture_output=True, text=True, timeout=900)
+    steps = [line for line in res.stderr.splitlines() if line.startswith("fortschritt.pdf: ")]
+    assert steps == ["fortschritt.pdf: 0 %", "fortschritt.pdf: 50 %", "fortschritt.pdf: 100 %"], res.stderr
+    print("ok: Fortschritt")
+
+
+def workflow_command(workflow: Path) -> str:
+    with open(workflow / "Contents/document.wflow", "rb") as f:
+        return plistlib.load(f)["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
+
+
+def workflow_info(workflow: Path) -> dict:
+    with open(workflow / "Contents/Info.plist", "rb") as f:
+        return plistlib.load(f)
 
 
 def app_running() -> bool:

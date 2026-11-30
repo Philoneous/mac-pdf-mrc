@@ -7,6 +7,9 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+- Context menu: create your own entries, each with its own name, action (compress, or compress and send to Paperless) and settings, and copy settings from "Convert manually" or another entry. The previous fixed entries become editable entries with their settings.
+- Progress bar with the finished pages when converting manually and for each job in the menu bar.
+
 ## 1.3.1 – 2026-11-30
 
 - PDFs with XMP metadata, written by many office copiers and scanners, are compressed again instead of failing with "While trying to update XMP metadata" (broken since 1.2.0).

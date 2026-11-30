@@ -2,9 +2,11 @@
 import Foundation
 
 /// Startpunkt.
-///   --auftrag <Art> <PDFs…>          Finder-Schnellaktion: Auftrag an die App übergeben (startet sie bei Bedarf im
-///                                    Hintergrund) und sofort enden; Art: compress, send, compressAndSend
-///   --kontextmenue <PDFs…>          direkt komprimieren (Kontextmenü-Profil), Ergebnis auf der Konsole
+///   --eintrag <Kennung> <PDFs…>      eigener Kontextmenü-Eintrag (Schnellaktion ab 1.4): Auftrag an die App übergeben
+///                                    (startet sie bei Bedarf im Hintergrund) und sofort enden
+///   --auftrag <Art> <PDFs…>          wie --eintrag für Schnellaktionen bis 1.3; Art: compress, send, compressAndSend
+///   --kontextmenue <PDFs…>          direkt komprimieren (erster Eintrag mit „Compress“), Ergebnis auf der Konsole,
+///                                    Fortschritt je Seite auf stderr
 ///   --paperless <PDFs…>             direkt: Original an Paperless senden
 ///   --paperless-komprimiert <PDFs…> direkt: komprimieren (Kontextmenü-Profil) und an Paperless senden
 ///   --paperless-token               API-Token von der Standardeingabe in den Schlüsselbund (für Skripte)
@@ -26,6 +28,14 @@ enum Main {
             } catch {
                 // App ließ sich nicht starten: dann eben hier und jetzt (nichts geht verloren)
                 Direct.run(kind, paths)
+            }
+        case "--eintrag":
+            guard let id = args.dropFirst().first.flatMap(UUID.init(uuidString:)) else { fail("unknown entry") }
+            let paths = Array(args.dropFirst(2))
+            do {
+                try JobQueue.submit(.compress, files: paths, entry: id)
+            } catch {
+                Direct.run(.compress, paths, entry: id)
             }
         case "--kontextmenue": Direct.run(.compress, files)
         case "--paperless": Direct.run(.send, files)
@@ -58,12 +68,16 @@ enum Main {
 
 /// Aufträge ohne App-Oberfläche: Ergebnis auf der Konsole, im Verlauf und als Mitteilung (osascript).
 enum Direct {
-    static func run(_ kind: JobKind, _ paths: [String]) {
+    static func run(_ kind: JobKind, _ paths: [String], entry contextEntry: UUID? = nil) {
         let settings = AppSettings.load()
         for path in paths {
             let src = URL(fileURLWithPath: path)
-            let entry = (try? blocking { await JobRunner.run(kind, file: src, settings: settings) })
-                ?? HistoryEntry(kind: kind, source: path, status: .failed)
+            let name = src.lastPathComponent
+            let entry = (try? blocking {
+                await JobRunner.run(kind, file: src, settings: settings, contextEntry: contextEntry, progress: { value in
+                    FileHandle.standardError.write(Data("\(name): \(Int((value * 100).rounded())) %\n".utf8))
+                })
+            }) ?? HistoryEntry(kind: kind, source: path, status: .failed)
             print("\(src.lastPathComponent): \(entry.message)")
             History.append(entry)
             Notifier.legacy(title: src.lastPathComponent, text: entry.message)

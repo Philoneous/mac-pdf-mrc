@@ -95,7 +95,9 @@ enum Converter {
         let result: MRCResult
     }
 
-    static func compressCopy(_ src: URL, with profile: Profile) throws -> CompressedCopy {
+    /// progress: Anteil fertiger Seiten (0…1), gemeldet von paperless-mrc (MRC_PROGRESS).
+    static func compressCopy(_ src: URL, with profile: Profile,
+                             progress: (@Sendable (Double) -> Void)? = nil) throws -> CompressedCopy {
         let fm = FileManager.default
         guard let runtime else { throw ConversionError.toolMissing(homebrewTool.path) }
         if Languages.isManaged {
@@ -113,7 +115,8 @@ enum Converter {
 
             let prefix = "paperless-mrc: "
             let resultPrefix = "paperless-mrc-result: "
-            let output = try run(runtime, on: work, with: profile).split(separator: "\n").map(String.init)
+            let output = try run(runtime, on: work, with: profile, progress: progress).split(separator: "\n")
+                .map(String.init)
             let lines = output.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
             // Ergebnis aus der maschinenlesbaren Zeile (übersetzbar); ältere paperless-mrc: letzte Meldung
             var message: String
@@ -149,7 +152,8 @@ enum Converter {
         }
     }
 
-    static func convert(_ src: URL, with profile: Profile) throws -> Conversion {
+    static func convert(_ src: URL, with profile: Profile,
+                        progress: (@Sendable (Double) -> Void)? = nil) throws -> Conversion {
         let fm = FileManager.default
         var dest = src
         if profile.output == .copy {
@@ -161,7 +165,7 @@ enum Converter {
                                   output: nil)
             }
         }
-        let copy = try compressCopy(src, with: profile)
+        let copy = try compressCopy(src, with: profile, progress: progress)
         defer { try? fm.removeItem(at: copy.directory) }
         let work = copy.file
         let message = copy.message
@@ -219,7 +223,8 @@ enum Converter {
         return true
     }
 
-    private static func run(_ runtime: Runtime, on work: URL, with profile: Profile) throws -> String {
+    private static func run(_ runtime: Runtime, on work: URL, with profile: Profile,
+                            progress: (@Sendable (Double) -> Void)?) throws -> String {
         let process = Process()
         process.executableURL = runtime.executable
         process.arguments = runtime.arguments
@@ -232,6 +237,7 @@ enum Converter {
         // Protokoll in der Sprache der App, mit Zeiten je Schritt (für den Verlauf)
         env["MRC_LANGUAGE"] = Bundle.main.preferredLocalizations.first == "de" ? "de" : "en"
         env["MRC_TIMING"] = "true"
+        env["MRC_PROGRESS"] = progress == nil ? "false" : "true"
         // Ergebnisprüfung ohne Poppler (nicht mitgeliefert): stattdessen rendersWithQuartz
         env["MRC_POPPLER_CHECK"] = "false"
         env["PATH"] = runtime.path.joined(separator: ":")
@@ -239,7 +245,7 @@ enum Converter {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        let output = Output()
+        let output = Output(progress: progress)
         let reader = pipe.fileHandleForReading
         reader.readabilityHandler = { handle in
             let chunk = handle.availableData
@@ -269,17 +275,37 @@ enum Converter {
     static let stallLimit: TimeInterval =
         ProcessInfo.processInfo.environment["PDFMRC_STALL_SECONDS"].flatMap(Double.init) ?? 30 * 60  // Variable: CI
 
-    /// Ausgabe des Prozesses, mitgelesen auf einem anderen Thread; merkt sich die Zeit der letzten Ausgabe.
+    /// Ausgabe des Prozesses, mitgelesen auf einem anderen Thread; merkt sich die Zeit der letzten Ausgabe und meldet
+    /// Fortschrittszeilen („paperless-mrc-progress: {"done": n, "total": m}“) sofort weiter.
     private final class Output: @unchecked Sendable {
         private let lock = NSLock()
         private var data = Data()
         private var last = Date()
+        private var scanned = 0  // bis hier nach vollständigen Zeilen durchsucht
+        private let progress: (@Sendable (Double) -> Void)?
+        private static let prefix = Data("paperless-mrc-progress: ".utf8)
+
+        init(progress: (@Sendable (Double) -> Void)?) {
+            self.progress = progress
+        }
 
         func append(_ chunk: Data) {
             lock.lock()
-            defer { lock.unlock() }
             data.append(chunk)
             last = Date()
+            var values: [Double] = []
+            while progress != nil, let newline = data[scanned...].firstIndex(of: UInt8(ascii: "\n")) {
+                let line = data[scanned..<newline]
+                scanned = newline + 1
+                guard line.starts(with: Self.prefix),
+                      let json = try? JSONSerialization.jsonObject(with: Data(line.dropFirst(Self.prefix.count)))
+                          as? [String: Any],
+                      let done = (json["done"] as? NSNumber)?.doubleValue,
+                      let total = (json["total"] as? NSNumber)?.doubleValue, total > 0 else { continue }
+                values.append(min(done / total, 1))
+            }
+            lock.unlock()
+            values.forEach { progress?($0) }
         }
 
         var idle: TimeInterval {

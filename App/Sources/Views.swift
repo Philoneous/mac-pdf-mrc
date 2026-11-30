@@ -162,6 +162,9 @@ struct JobsMenu: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(job.file.lastPathComponent).lineLimit(1).truncationMode(.middle)
                         Text(job.stage.title).font(.caption).foregroundStyle(.secondary)
+                        if let progress = job.progress {
+                            ProgressView(value: progress).controlSize(.small)
+                        }
                     }
                 }
             }
@@ -200,6 +203,7 @@ struct ConvertView: View {
     @EnvironmentObject private var store: SettingsStore
     @State private var file: URL?
     @State private var running = false
+    @State private var progress: Double?
     @State private var result: HistoryEntry?
     @State private var choosing = false
     @State private var dropTargeted = false
@@ -214,8 +218,13 @@ struct ConvertView: View {
                     .disabled(file == nil || running)
                     .help("Converts the selected PDF with the settings above. The original stays unchanged unless “Replace the original” is selected.")
                 if running {
-                    ProgressView().controlSize(.small)
-                    Text("Converting…").foregroundStyle(.secondary)
+                    if let progress {
+                        ProgressView(value: progress).frame(width: 180)
+                        Text(L("Converting… %lld %%", Int((progress * 100).rounded()))).foregroundStyle(.secondary)
+                    } else {
+                        ProgressView().controlSize(.small)
+                        Text("Converting…").foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 if let output = result?.output {
@@ -276,12 +285,16 @@ struct ConvertView: View {
         guard let file else { return }
         let settings = store.settings
         running = true
+        progress = nil
         result = nil
         Task.detached {
-            let entry = await JobRunner.run(.manual, file: file, settings: settings)
+            let entry = await JobRunner.run(.manual, file: file, settings: settings, progress: { value in
+                Task { @MainActor in progress = value }
+            })
             History.append(entry)
             await MainActor.run {
                 running = false
+                progress = nil
                 result = entry
             }
         }
@@ -292,35 +305,117 @@ struct ConvertView: View {
 
 struct ContextMenuView: View {
     @EnvironmentObject private var store: SettingsStore
-    @State private var enabled = QuickAction.compress.isInstalled
-    @State private var failure: String?
+    @State private var selection: UUID?
+    @State private var problems: [String] = []
+    @State private var sync: Task<Void, Never>?
+
+    /// Was die Schnellaktionen im Dienste-Ordner bestimmt (Einstellungen liest die App erst beim Auftrag).
+    private var installed: [String] {
+        store.settings.entries.map { "\($0.id)|\($0.name)|\($0.enabled)" }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(isOn: $enabled) { TipLabel("Show “Compress PDF (MRC)” in the Finder context menu", tip: "Adds the Quick Action to the Finder context menu: right-click one or more PDFs → Quick Actions → “Compress PDF (MRC)”. It uses the settings in this tab; each result appears as a notification.") }
-                .onChange(of: enabled) { on in
-                    guard on != QuickAction.compress.isInstalled else { return }
-                    do {
-                        try QuickAction.compress.setInstalled(on)
-                        failure = nil
-                    } catch {
-                        failure = error.localizedDescription
-                        enabled = QuickAction.compress.isInstalled
-                    }
-                }
-            Text("Right-click one or more PDFs in the Finder → Quick Actions. The settings below apply (also to “Compress and Send to Paperless”); each result appears as a notification.")
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your own entries in the Finder context menu: right-click one or more PDFs → Quick Actions. Each entry has its own name, action and settings; each result appears as a notification.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if let failure {
-                Text(failure).foregroundStyle(.red)
+            List(selection: $selection) {
+                ForEach($store.settings.entries) { $entry in
+                    HStack {
+                        Toggle(isOn: $entry.enabled) { EmptyView() }
+                            .labelsHidden()
+                            .help("Shows this entry in the Finder context menu.")
+                        Text(entry.name).lineLimit(1)
+                        Spacer()
+                        Text(entry.action.title).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .tag(entry.id)
+                }
             }
-            Button("Copy settings from “Convert manually”") {
-                store.settings.quickAction = store.settings.manual
+            .frame(height: 130)
+            HStack {
+                Button(action: add) { Image(systemName: "plus") }
+                    .help("Adds a new entry with the default settings.")
+                Button(action: remove) { Image(systemName: "minus") }
+                    .disabled(selection == nil)
+                    .help("Removes the selected entry and its Quick Action.")
+                Spacer()
             }
-            .help("Replaces the settings in this tab with those from the “Convert manually” tab.")
-            ProfileForm(profile: $store.settings.quickAction)
+            ForEach(problems, id: \.self) { Text($0).foregroundStyle(.red) }
+            if let selection, store.settings.entries.contains(where: { $0.id == selection }) {
+                editor(entry(selection))
+            } else {
+                Text("Select an entry to edit its name, action and settings.").foregroundStyle(.secondary)
+            }
         }
+        .onAppear {
+            if selection == nil { selection = store.settings.entries.first?.id }
+        }
+        // Schnellaktionen nachziehen, kurz nach der letzten Änderung (nicht bei jedem Tastendruck im Namen)
+        .onChange(of: installed) { _ in
+            sync?.cancel()
+            let entries = store.settings.entries
+            sync = Task {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                guard !Task.isCancelled else { return }
+                problems = ContextEntries.sync(entries)
+            }
+        }
+    }
+
+    /// Bindung über die Kennung statt über den Index: nach dem Entfernen eines Eintrags lesen Unteransichten sonst
+    /// womöglich noch einmal einen Index, den es nicht mehr gibt.
+    private func entry(_ id: UUID) -> Binding<ContextEntry> {
+        Binding(
+            get: { store.settings.entries.first { $0.id == id } ?? ContextEntry(id: id, name: "") },
+            set: { new in
+                if let index = store.settings.entries.firstIndex(where: { $0.id == id }) {
+                    store.settings.entries[index] = new
+                }
+            })
+    }
+
+    @ViewBuilder
+    private func editor(_ entry: Binding<ContextEntry>) -> some View {
+        Form {
+            Section("Entry") {
+                TextField(text: entry.name) { TipLabel("Name in the context menu", tip: "Title of the Quick Action in the Finder context menu. Each entry needs its own name; “/” and “:” are replaced.") }
+                Picker(selection: entry.action) {
+                    ForEach(ContextEntry.Action.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: { TipLabel("Action", tip: "“Compress”: creates the compressed PDF as set under Output. “Compress and send to Paperless”: compresses a copy and sends it to the Paperless server from the Paperless tab (or the original, if it cannot be made smaller); the file on your Mac stays unchanged.") }
+                Menu("Copy settings from…") {
+                    Button("Convert manually") { entry.wrappedValue.profile = store.settings.manual }
+                    ForEach(store.settings.entries.filter { $0.id != entry.wrappedValue.id }) { other in
+                        Button(other.name) { entry.wrappedValue.profile = other.profile }
+                    }
+                }
+                .help("Replaces this entry’s settings with those of “Convert manually” or another entry.")
+                .fixedSize()
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 170)
+        ProfileForm(profile: entry.profile)
+    }
+
+    private func add() {
+        let names = Set(store.settings.entries.map(\.name))
+        var name = L("New entry")
+        var number = 2
+        while names.contains(name) {
+            name = L("New entry %lld", number)
+            number += 1
+        }
+        let entry = ContextEntry(name: name)
+        store.settings.entries.append(entry)
+        selection = entry.id
+    }
+
+    private func remove() {
+        guard let selection else { return }
+        store.settings.entries.removeAll { $0.id == selection }
+        self.selection = store.settings.entries.first?.id
     }
 }
 
@@ -334,7 +429,6 @@ struct PaperlessView: View {
     @State private var status: String?
     @State private var statusOK = false
     @State private var sendEnabled = QuickAction.send.isInstalled
-    @State private var compressAndSendEnabled = QuickAction.compressAndSend.isInstalled
     @State private var failure: String?
 
     var body: some View {
@@ -363,9 +457,7 @@ struct PaperlessView: View {
             Section("Finder context menu") {
                 Toggle(isOn: $sendEnabled) { TipLabel("“Send to Paperless” (original)", tip: "Quick Action that sends the PDF unchanged. Paperless compresses it on the server (if paperless-mrc is installed there).") }
                     .onChange(of: sendEnabled) { on in sendEnabled = apply(.send, on) }
-                Toggle(isOn: $compressAndSendEnabled) { TipLabel("“Compress and Send to Paperless”", tip: "Quick Action that compresses on the Mac first (settings from the “Context menu” tab) and sends the result – or the original if it cannot be made smaller. Useful with a slow server or a slow upload.") }
-                    .onChange(of: compressAndSendEnabled) { on in compressAndSendEnabled = apply(.compressAndSend, on) }
-                Text("The file on your Mac always stays unchanged. Compression uses the settings in the “Context menu” tab; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears as a notification.")
+                Text("To compress on the Mac before sending (useful with a slow server or upload), add an entry with the action “Compress and send to Paperless” in the “Context menu” tab. The file on your Mac always stays unchanged; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears as a notification.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

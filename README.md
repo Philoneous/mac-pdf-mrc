@@ -48,19 +48,24 @@ and installs them when it quits. Under *Settings* you can choose *install automa
 
 The sidebar leads to *Convert manually*, *Context menu*, *Paperless*, *History*, *Settings* and *About*.
 
-**Convert manually:** drop a PDF onto the window or choose one, adjust the settings if you like, click *Convert*. The
-result and a detailed log appear below; *Show in Finder* opens the new file.
+**Convert manually:** drop a PDF onto the window or choose one, adjust the settings if you like, click *Convert*. A
+progress bar shows the finished pages; the result and a detailed log appear below; *Show in Finder* opens the new file.
 
-**Context menu:** switch the Finder Quick Action *Compress PDF (MRC)* on or off and choose its settings. Then
-right-click one or more PDFs in Finder → *Quick Actions* → *Compress PDF (MRC)*. The app works in the background, shows
-its progress in the menu bar and reports each result as a notification (macOS asks once for permission).
+**Context menu:** your own entries for the Finder context menu. Each entry has a name (its title in the menu), an
+action – *Compress* or *Compress and send to Paperless* – and its own settings, the same ones as for converting
+manually. *+* adds an entry, *−* removes it, the switch in the list shows or hides it in the menu, and *Copy settings
+from…* takes over the settings of *Convert manually* or of another entry. Then right-click one or more PDFs in Finder →
+*Quick Actions* → the entry. The app works in the background, shows each job with a progress bar in the menu bar and
+reports each result as a notification (macOS asks once for permission). The entries *Compress PDF (MRC)* and *Compress
+and Send to Paperless* of earlier versions become entries of this list with their previous settings.
 
 **Paperless:** enter the address of your Paperless-ngx server and your API token (in Paperless under *My Profile*),
-then *Save and test connection*. Two more Quick Actions become available:
+then *Save and test connection*. Then:
 
-- **Send to Paperless** – sends the PDF unchanged; if paperless-mrc is installed on the server, it compresses it there.
-- **Compress and Send to Paperless** – compresses on the Mac first and sends the result. Useful with a slow server or
-  a slow upload, e.g. on the road.
+- **Send to Paperless** (Quick Action, switch in this tab) – sends the PDF unchanged; if paperless-mrc is installed on
+  the server, it compresses it there.
+- **Compress and send to Paperless** – an entry with this action in *Context menu* compresses on the Mac first and sends
+  the result. Useful with a slow server or a slow upload, e.g. on the road.
 
 The file on your Mac stays unchanged in both cases. The token is stored in the macOS keychain. Away from home, use
 HTTPS or a VPN – with `http://` the token and documents travel unencrypted (the app warns about this). Self-signed
@@ -122,8 +127,8 @@ Always on: digitally signed PDFs stay unchanged, and a result is only saved if i
 - **Keychain prompt after an update:** the app is not notarized, so each version has a new signature; choose
   *Always Allow* once.
 - **Intel Macs** are not supported (a required component, archive-pdf-tools, has no Intel build).
-- **Uninstall:** delete *PDF MRC* from Applications, the Quick Actions in `~/Library/Services` (*Compress PDF (MRC)*,
-  *Send to Paperless*, *Compress and Send to Paperless*) and the folder `~/Library/Application Support/mac-pdf-mrc`.
+- **Uninstall:** delete *PDF MRC* from Applications, its Quick Actions in `~/Library/Services` (*Send to Paperless* and
+  one per context menu entry, named like the entry) and the folder `~/Library/Application Support/mac-pdf-mrc`.
 
 ### Alternative: Homebrew installer
 
