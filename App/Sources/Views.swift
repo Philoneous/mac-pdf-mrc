@@ -30,7 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Fenster zu, Aufträge laufen noch: kein Dock-Symbol mehr, nur die Menüleiste
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
-                if JobCenter.shared.isBusy && !AppWindows.anyVisible { NSApp.setActivationPolicy(.accessory) }
+                if (JobCenter.shared.isBusy || Updates.holdsApp) && !AppWindows.anyVisible {
+                    NSApp.setActivationPolicy(.accessory)
+                }
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -47,7 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Letztes Fenster zu: beenden – außer es laufen noch Aufträge (dann beendet sich die App danach selbst).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !JobCenter.shared.isBusy
+        if Updates.holdsApp { NSLog("PDFMRC waiting for update download") }
+        return !JobCenter.shared.isBusy && !Updates.holdsApp
     }
 }
 

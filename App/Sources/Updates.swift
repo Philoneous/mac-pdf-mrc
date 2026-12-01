@@ -8,9 +8,59 @@ import Sparkle
 /// Feed, Schlüssel und Voreinstellungen (automatisch suchen und installieren) stehen im Info.plist.
 enum Updates {
     #if SPARKLE
-    static let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil,
+    static let delegate = UpdateDelegate()  // Sparkle hält den Delegate nur schwach
+    static let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: delegate,
                                                          userDriverDelegate: nil)
     #endif
+
+    /// Seit wann ein gefundenes Update lädt (nil: keins). Sparkle kann einen abgebrochenen Download nicht fortsetzen;
+    /// beendet sich die App vorher (nach einem Auftrag aus dem Kontextmenü, Fenster zu), beginnt er beim nächsten
+    /// Start von vorn.
+    @MainActor private static var downloadSince: Date?
+
+    /// Die App wartet mit dem Beenden, solange ein Update lädt, höchstens 10 Minuten.
+    @MainActor static var holdsApp: Bool {
+        guard let since = downloadSince else { return false }
+        return Date().timeIntervalSince(since) < 600
+    }
+
+    @MainActor static func downloading(_ active: Bool) {
+        if active {
+            guard downloadSince == nil else { return }
+            downloadSince = Date()
+            NSLog("PDFMRC update download started")
+            Timer.scheduledTimer(withTimeInterval: 601, repeats: false) { _ in
+                Task { @MainActor in AppWindows.quitIfIdle() }
+            }
+        } else if downloadSince != nil {
+            downloadSince = nil
+            NSLog("PDFMRC update cycle ended")
+            AppWindows.quitIfIdle()
+        }
+    }
+
+    /// Update geladen, Sparkle installiert es beim Beenden. Mit offenem Fenster (und ohne laufende Aufträge) fragen,
+    /// ob die App gleich neu starten soll; sonst eine Mitteilung, danach beenden, wenn nichts mehr zu tun ist.
+    @MainActor static func ready(version: String, installNow: @escaping () -> Void) {
+        downloadSince = nil
+        NSLog("PDFMRC update ready %@", version)
+        let title = L("PDF MRC %@ is ready to install.", version)
+        if !JobCenter.shared.isBusy, let window = AppWindows.main.first(where: \.isVisible) {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = L("Restart now to install it, or it is installed when you quit the app.")
+            alert.addButton(withTitle: L("Restart now"))
+            alert.addButton(withTitle: L("When quitting"))
+            alert.beginSheetModal(for: window) { response in
+                if response == .alertFirstButtonReturn { installNow() }
+            }
+        } else {
+            Task { @MainActor in
+                await Notifier.post(title: title, body: L("It is installed when the app quits."))
+                AppWindows.quitIfIdle()
+            }
+        }
+    }
 
     static var available: Bool {
         #if SPARKLE
@@ -34,6 +84,35 @@ enum Updates {
         #endif
     }
 }
+
+#if SPARKLE
+/// Rückmeldungen von Sparkle: gefundenes Update lädt (App nicht beenden), Update bereit, Durchgang beendet.
+final class UpdateDelegate: NSObject, SPUUpdaterDelegate {
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        DispatchQueue.main.async { Updates.downloading(true) }
+    }
+
+    func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: Error) {
+        DispatchQueue.main.async { Updates.downloading(false) }
+    }
+
+    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+        DispatchQueue.main.async { Updates.downloading(false) }
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
+        DispatchQueue.main.async { Updates.downloading(false) }
+    }
+
+    /// Sparkle installiert beim Beenden in jedem Fall; YES: die App bietet zusätzlich an, gleich neu zu starten.
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        let version = item.displayVersionString
+        DispatchQueue.main.async { Updates.ready(version: version, installNow: immediateInstallHandler) }
+        return true
+    }
+}
+#endif
 
 /// Wie Updates eingespielt werden (Sparkle: automaticallyChecksForUpdates / automaticallyDownloadsUpdates).
 enum UpdateMode: String, CaseIterable, Identifiable {

@@ -355,9 +355,7 @@ final class JobCenter: ObservableObject {
                 guard center.jobs.isEmpty else { return }
                 center.menuBarVisible = false
                 NSLog("PDFMRC idle; windows: %@", NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible) main=\($0.canBecomeMain)" }.joined(separator: ", "))
-                if !AppWindows.anyVisible {
-                    NSApp.terminate(nil)
-                }
+                AppWindows.quitIfIdle()
             }
         }
     }
@@ -377,6 +375,17 @@ enum AppWindows {
     }
 
     static var anyVisible: Bool { main.contains { $0.isVisible } }
+
+    /// Beenden, wenn kein Fenster offen ist, kein Auftrag läuft und kein Update lädt (ein geladenes Update installiert
+    /// Sparkle dabei).
+    static func quitIfIdle() {
+        guard !anyVisible, !JobCenter.shared.isBusy else { return }
+        guard !Updates.holdsApp else {
+            NSLog("PDFMRC waiting for update download")
+            return
+        }
+        NSApp.terminate(nil)
+    }
 
     /// Hauptfenster zeigen (aus Menüleiste oder Mitteilung); die App erscheint dann auch im Dock.
     static func showMain(tab: String? = nil) {

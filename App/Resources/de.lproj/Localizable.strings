@@ -245,3 +245,10 @@
 "An entry without a name is not shown in the context menu." = "Ein Eintrag ohne Namen erscheint nicht im Kontextmenü.";
 "“%@”: another entry has the same name." = "„%@“: Ein anderer Eintrag hat denselben Namen.";
 "“Compress”: creates the compressed PDF as set under Output. “Compress and send to Paperless”: compresses a copy and sends it to the Paperless server from the Paperless tab (or the original, if it cannot be made smaller); the file on your Mac stays unchanged." = "„Komprimieren“: erzeugt die komprimierte PDF wie unter Ausgabe eingestellt. „Komprimieren und an Paperless senden“: komprimiert eine Kopie und sendet sie an den Paperless-Server aus dem Bereich Paperless (oder das Original, wenn es nicht kleiner wird); die Datei auf deinem Mac bleibt unverändert.";
+
+/* Updates */
+"PDF MRC %@ is ready to install." = "PDF MRC %@ ist bereit zur Installation.";
+"Restart now to install it, or it is installed when you quit the app." = "Jetzt neu starten, um es zu installieren. Sonst wird es beim Beenden der App installiert.";
+"Restart now" = "Jetzt neu starten";
+"When quitting" = "Beim Beenden";
+"It is installed when the app quits." = "Es wird beim Beenden der App installiert.";

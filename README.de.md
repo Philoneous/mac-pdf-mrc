@@ -42,7 +42,9 @@ Voraussetzungen: macOS 13 oder neuer auf einem Mac mit Apple-Chip (M1 oder neuer
 Homebrew, kein Python, keine weitere Installation.
 
 **Updates** installieren sich selbst: Die App sucht beim Start und alle vier Stunden, lädt neue Versionen im
-Hintergrund und installiert sie beim Beenden. Unter *Einstellungen* lässt sich *automatisch installieren*, *vor der
+Hintergrund und installiert sie beim Beenden. Solange ein Update lädt, beendet sich die App nicht (höchstens zehn
+Minuten). Ist es bereit, bietet die App an, gleich neu zu starten; nach einem Auftrag aus dem Kontextmenü erscheint
+stattdessen eine Mitteilung. Unter *Einstellungen* lässt sich *automatisch installieren*, *vor der
 Installation fragen* oder *nur manuell* wählen. Updates sind signiert und werden vor der Installation geprüft.
 
 ## Die App benutzen
