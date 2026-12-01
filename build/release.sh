@@ -50,7 +50,7 @@ delta_files=()
 work="$(mktemp -d)"
 mkdir "$work/new"
 hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$work/new" "$DMG"
-previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq '.[].tagName' \
+previous="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '.[] | select(.draft or .prerelease | not) | .tag_name' \
   | python3 -c '
 import re, sys
 current = tuple(map(int, sys.argv[1].split(".")))
