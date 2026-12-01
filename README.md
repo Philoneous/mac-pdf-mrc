@@ -41,7 +41,8 @@ Requirements: macOS 13 or later on a Mac with Apple silicon (M1 or newer). Every
 or other installation needed.
 
 **Updates** install themselves: the app checks at start and every four hours, downloads new versions in the background
-and installs them when it quits. Under *Settings* you can choose *install automatically*, *ask before installing* or
+and installs them when it quits. While an update is downloading, the app does not quit (at most ten minutes). Once it is
+ready, the app offers to restart now; after a job from the context menu it shows a notification instead. Under *Settings* you can choose *install automatically*, *ask before installing* or
 *manually only*. Updates are signed and verified before installation.
 
 ## Using the app

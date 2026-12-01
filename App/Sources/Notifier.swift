@@ -40,6 +40,21 @@ enum Notifier {
         if !added { legacy(title: entry.fileName, text: entry.message) }
     }
 
+    /// Einfache Mitteilung ohne Knöpfe (z. B. Update bereit).
+    static func post(title: String, body: String) async {
+        let center = UNUserNotificationCenter.current()
+        guard await authorized(center) else {
+            legacy(title: title, text: body)
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        let added = await withTimeout(5, fallback: false) { done in center.add(request) { done($0 == nil) } }
+        if !added { legacy(title: title, text: body) }
+    }
+
     /// Erlaubnis vorhanden? Beim ersten Mal fragt macOS; ohne Antwort binnen 10 s (z. B. niemand am Rechner) gilt
     /// sie für diese Mitteilung als nicht erteilt. Alle Aufrufe mit Zeitgrenze: ein hängendes Mitteilungssystem darf
     /// keinen Auftrag aufhalten.
