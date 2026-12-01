@@ -7,6 +7,8 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+- New or renamed context menu entries now appear in the Finder's Quick Actions right away. macOS listed them as switched off; the app now switches each new Quick Action on (one you switched off in System Settings stays off).
+- Spaces at the start or end of an entry's name no longer end up in the menu title.
 ## 1.4.0 – 2026-11-30
 
 - Context menu: create your own entries, each with its own name, action (compress, or compress and send to Paperless) and settings, and copy settings from "Convert manually" or another entry. The previous fixed entries become editable entries with their settings.
