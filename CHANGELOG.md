@@ -7,10 +7,13 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+## 1.4.1 – 2026-12-01
+
 - New or renamed context menu entries now appear in the Finder's Quick Actions right away. macOS listed them as switched off; the app now switches each new Quick Action on (one you switched off in System Settings stays off).
 - Spaces at the start or end of an entry's name no longer end up in the menu title.
 - Automatic updates now arrive: the app no longer quits while an update is downloading (at most ten minutes). Before, the download was lost when the app quit after a context menu job or when its window was closed.
 - When an update is ready, the app offers to restart and install it now; after a context menu job it shows a notification. Otherwise the update is installed when the app quits, as before.
+
 ## 1.4.0 – 2026-11-30
 
 - Context menu: create your own entries, each with its own name, action (compress, or compress and send to Paperless) and settings, and copy settings from "Convert manually" or another entry. The previous fixed entries become editable entries with their settings.
