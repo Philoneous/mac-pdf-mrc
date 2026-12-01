@@ -42,7 +42,9 @@ or other installation needed.
 
 **Updates** install themselves: the app checks at start and every four hours, downloads new versions in the background
 and installs them when it quits. While an update is downloading, the app does not quit (at most ten minutes). Once it is
-ready, the app offers to restart now; after a job from the context menu it shows a notification instead. Under *Settings* you can choose *install automatically*, *ask before installing* or
+ready, the app offers to restart now; after a job from the context menu it shows a notification instead. Coming from
+one of the three previous versions, the app downloads only the changes (usually well under 1 MB instead of about
+110 MB); otherwise, or if that fails, the complete update. Under *Settings* you can choose *install automatically*, *ask before installing* or
 *manually only*. Updates are signed and verified before installation.
 
 ## Using the app
