@@ -72,6 +72,7 @@ struct QuickAction {
             try Self.copyTemplate(name, to: installedURL)
             try Self.writeCommand(installedURL, replacing: nil)
             try Self.writeMenu(installedURL, title: L(name), owner: nil)
+            Self.enableInFinder(title: L(name))
         }
         Self.flushServices()
     }
@@ -118,6 +119,21 @@ struct QuickAction {
         plist["NSServices"] = services
         if let owner { plist[ContextEntries.ownerKey] = owner.uuidString }
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL)
+    }
+
+    /// macOS führt Schnellaktionen, die ein Programm in ~/Library/Services ablegt, im Finder zunächst als
+    /// ausgeschaltet (Systemeinstellungen → Erweiterungen → Finder). Wie dort beim Einschalten den Status speichern,
+    /// solange macOS für diesen Titel noch keinen hat; eine dort ausgeschaltete Schnellaktion bleibt aus.
+    static func enableInFinder(title: String) {
+        let domain = "pbs" as CFString
+        let key = "NSServicesStatus" as CFString
+        var status = CFPreferencesCopyAppValue(key, domain) as? [String: Any] ?? [:]
+        let service = "(null) - \(title) - runWorkflowAsService"
+        guard status[service] == nil else { return }
+        status[service] = ["presentation_modes": ["ContextMenu": true, "FinderPreview": true, "ServicesMenu": true,
+                                                  "TouchBar": false]]
+        CFPreferencesSetAppValue(key, status as CFDictionary, domain)
+        CFPreferencesAppSynchronize(domain)
     }
 
     /// Dienste-Menü neu einlesen.
@@ -179,7 +195,8 @@ enum ContextEntries {
             ContextEntries.owner(services.appendingPathComponent(ContextEntries.fileName(entry.name))) == entry.id.uuidString
         }
         for entry in wanted.filter(owns) + wanted.filter({ !owns($0) }) {
-            guard !entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            let title = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else {
                 problems.append(L("An entry without a name is not shown in the context menu."))
                 continue
             }
@@ -197,7 +214,8 @@ enum ContextEntries {
                 try? fm.removeItem(at: url)
                 try QuickAction.copyTemplate(QuickAction.compress.name, to: url)
                 try QuickAction.writeCommand(url, replacing: ("--auftrag compress", "--eintrag \(entry.id.uuidString)"))
-                try QuickAction.writeMenu(url, title: entry.name, owner: entry.id)
+                try QuickAction.writeMenu(url, title: title, owner: entry.id)
+                QuickAction.enableInFinder(title: title)
             } catch {
                 try? fm.removeItem(at: url)
                 problems.append(L("“%@”: %@", entry.name, error.localizedDescription))

@@ -109,6 +109,8 @@ def main() -> None:
     assert workflow_command(WORKFLOW) == f'"{BIN}" --eintrag {COMPRESS_ID} "$@"', workflow_command(WORKFLOW)
     assert workflow_info(WORKFLOW)["NSServices"][0]["NSMenuItem"]["default"] == "Compress PDF (MRC)"
     assert workflow_info(WORKFLOW)["PDFMRCEntry"] == COMPRESS_ID
+    # macOS führt neue Schnellaktionen sonst im Finder als ausgeschaltet
+    assert finder_modes("Compress PDF (MRC)") == FINDER_ON, finder_modes("Compress PDF (MRC)")
     print("ok: Schnellaktion eingerichtet")
 
     # Update von ≤ 1.3: feste Schnellaktionen (auch mit altem deutschem Dateinamen) werden zu eigenen Einträgen mit
@@ -206,6 +208,20 @@ def main() -> None:
     assert not [p.name for p in services.iterdir() if p.name.startswith("PDF MRC")], sorted(services.iterdir())
     shutil.rmtree(foreign)
     print("ok: umbenennen, gleicher und leerer Name, fremde Schnellaktion")
+
+    # Im Finder eingeschaltet, Menütitel ohne Leerzeichen am Rand; eine in den Systemeinstellungen ausgeschaltete
+    # Schnellaktion bleibt aus
+    assert set_entries((a, " Mit Leerzeichen ")) == ""
+    assert workflow_info(services / "Mit Leerzeichen.workflow")["NSServices"][0]["NSMenuItem"]["default"] == "Mit Leerzeichen"
+    assert finder_modes("Mit Leerzeichen") == FINDER_ON, finder_modes("Mit Leerzeichen")
+    off = {"ContextMenu": False, "FinderPreview": False, "ServicesMenu": True, "TouchBar": False}
+    status = services_status()
+    status["(null) - Im Finder aus - runWorkflowAsService"] = {"presentation_modes": off}
+    subprocess.run(["defaults", "import", "pbs", "-"], check=True,
+                   input=plistlib.dumps({**read_pbs(), "NSServicesStatus": status}))
+    assert set_entries((a, "Im Finder aus")) == ""
+    assert (services / "Im Finder aus.workflow").exists() and finder_modes("Im Finder aus") == off
+    print("ok: im Finder eingeschaltet")
 
     # Kopie: Scan wird komprimiert, leere Seite entfernt, Original unverändert; digitale PDF ohne Ergebnis
     scan = write_scan(tmp / "Brief ä.pdf", [scan_image(rng), blank_image(rng)])
@@ -467,6 +483,22 @@ def main() -> None:
     latest = json.loads(HISTORY.read_text())[0]
     assert latest["source"] == str(pages) and "paperless-mrc-progress" not in latest["log"], latest["log"]
     print("ok: Fortschritt")
+
+
+FINDER_ON = {"ContextMenu": True, "FinderPreview": True, "ServicesMenu": True, "TouchBar": False}
+
+
+def read_pbs() -> dict:
+    """Dienste-Einstellungen von macOS (wie die Systemeinstellungen sie speichern)."""
+    return plistlib.loads(subprocess.run(["defaults", "export", "pbs", "-"], capture_output=True, check=True).stdout)
+
+
+def services_status() -> dict:
+    return read_pbs().get("NSServicesStatus", {})
+
+
+def finder_modes(title: str) -> dict | None:
+    return services_status().get(f"(null) - {title} - runWorkflowAsService", {}).get("presentation_modes")
 
 
 def workflow_command(workflow: Path) -> str:

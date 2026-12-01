@@ -126,8 +126,9 @@ kleiner ist.
 
 ## Fragen und Probleme
 
-- **Die Schnellaktion erscheint nicht:** *Systemeinstellungen → Tastatur → Tastaturkurzbefehle → Dienste* (bzw.
-  *Erweiterungen → Finder*) prüfen.
+- **Die Schnellaktion erscheint nicht:** unter *Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen →
+  Finder* einschalten (ältere macOS-Versionen: *Erweiterungen → Finder* oder *Tastatur → Tastaturkurzbefehle →
+  Dienste*). Die App schaltet jede neue Schnellaktion selbst ein; eine dort ausgeschaltete bleibt aus.
 - **macOS fragt nach Zugriff** auf Schreibtisch, Dokumente oder Downloads, wenn die App dort zum ersten Mal eine Datei
   liest – erlauben.
 - **Schlüsselbund-Abfrage nach einem Update:** Die App ist nicht beglaubigt, deshalb hat jede Version eine neue

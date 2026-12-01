@@ -121,8 +121,9 @@ Always on: digitally signed PDFs stay unchanged, and a result is only saved if i
 
 ## Questions and problems
 
-- **The Quick Action does not appear:** check *System Settings → Keyboard → Keyboard Shortcuts → Services* (or
-  *Extensions → Finder*).
+- **The Quick Action does not appear:** switch it on in *System Settings → General → Login Items & Extensions →
+  Finder* (older macOS: *Extensions → Finder* or *Keyboard → Keyboard Shortcuts → Services*). The app switches each
+  new Quick Action on itself; one you switched off there stays off.
 - **macOS asks for access** to Desktop, Documents or Downloads the first time the app reads a file there – allow it.
 - **Keychain prompt after an update:** the app is not notarized, so each version has a new signature; choose
   *Always Allow* once.
