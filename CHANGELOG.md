@@ -7,7 +7,10 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+## 1.4.2 – 2026-12-01
+
 - Smaller updates: coming from one of the three previous versions, the app downloads only the changes (usually well under 1 MB instead of about 110 MB). Otherwise, or if that fails, it downloads the complete update as before.
+
 ## 1.4.1 – 2026-12-01
 
 - New or renamed context menu entries now appear in the Finder's Quick Actions right away. macOS listed them as switched off; the app now switches each new Quick Action on (one you switched off in System Settings stays off).
