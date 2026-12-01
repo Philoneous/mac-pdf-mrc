@@ -39,9 +39,59 @@ public_in_app="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$APP/Content
 # Release-Notizen: Abschnitt „Unreleased“ aus CHANGELOG.md (englisch, von ci/check_changelog.py geprüft)
 python3 ci/check_changelog.py --notes > dist/notes.md
 
+# Delta-Updates von den letzten drei Versionen: Sparkle lädt dann nur die Unterschiede (meist unter 1 MB statt des
+# ganzen DMG). Weicht die installierte App von der Vorversion ab oder scheitert das Delta, lädt Sparkle das DMG.
+# Angewendet wird ein Delta vom Sparkle der alten App; Format 4 (Standard von BinaryDelta) können Apps ab Sparkle 2.9.
+BINARYDELTA="$(ls -d build/.sparkle-*/bin/BinaryDelta | tail -1)"
+[[ -x "$BINARYDELTA" ]] || die "BinaryDelta nicht gefunden (wird von build_app.sh geladen)."
+plist_value() { /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null; }
+delta_args=()
+delta_files=()
+work="$(mktemp -d)"
+mkdir "$work/new"
+hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$work/new" "$DMG"
+previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq '.[].tagName' \
+  | python3 -c '
+import re, sys
+current = tuple(map(int, sys.argv[1].split(".")))
+tags = [t for t in sys.stdin.read().split() if re.fullmatch(r"v\d+\.\d+\.\d+", t)]
+older = sorted((v, t) for t in tags if (v := tuple(map(int, t[1:].split(".")))) < current)
+print(" ".join(t for _, t in older[-3:]))' "$VERSION")"
+for old_tag in $previous; do
+  old="$work/${old_tag#v}"
+  mkdir -p "$old/mnt"
+  if ! gh release download "$old_tag" -p PDF-MRC.dmg -D "$old" \
+     || ! hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$old/mnt" "$old/PDF-MRC.dmg"; then
+    echo "::warning::No delta from $old_tag: DMG not available"
+    continue
+  fi
+  old_app="$old/mnt/PDF MRC.app"
+  old_build="$(plist_value CFBundleVersion "$old_app/Contents/Info.plist")"
+  old_sparkle="$(plist_value CFBundleShortVersionString "$old_app/Contents/Frameworks/Sparkle.framework/Resources/Info.plist" || echo 0)"
+  if ! python3 -c 'import sys; sys.exit(tuple(map(int, sys.argv[1].split(".")[:2])) < (2, 9))' "$old_sparkle"; then
+    echo "::warning::No delta from $old_tag: Sparkle $old_sparkle there is older than 2.9"
+  else
+    name="PDF-MRC-${old_tag#v}-to-$VERSION.delta"
+    # Gegenprobe: das Delta auf die alte App angewendet ergibt die neue (BinaryDelta prüft dabei die Prüfsummen).
+    # Ein Delta ist nur eine Abkürzung: scheitert es, erscheint das Release ohne dieses Delta.
+    if "$BINARYDELTA" create "$old_app" "$work/new/PDF MRC.app" "dist/$name" \
+       && "$BINARYDELTA" apply "$old_app" "$old/check.app" "dist/$name"; then
+      delta_signature="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN" --ed-key-file - "dist/$name")"
+      delta_args+=(--delta "$old_build" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$name" "$delta_signature")
+      delta_files+=("dist/$name")
+      echo "Delta von $old_tag (Build $old_build): $(du -h "dist/$name" | cut -f1)"
+    else
+      echo "::warning::No delta from $old_tag: BinaryDelta failed"
+      rm -f "dist/$name"
+    fi
+  fi
+  hdiutil detach -quiet "$old/mnt" || true
+done
+hdiutil detach -quiet "$work/new" || true
+
 python3 build/appcast.py --version "$VERSION" --build "$build_number" \
   --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/PDF-MRC.dmg" \
-  --signature "$signature" --notes-file dist/notes.md --out dist/appcast.xml
+  --signature "$signature" --notes-file dist/notes.md --out dist/appcast.xml ${delta_args[@]+"${delta_args[@]}"}
 
 # Quellcode der Copyleft-Komponenten (AGPL-3.0 §6, MPL-2.0 §3.2): genau die Archive, aus denen diese App gebaut
 # ist, geprüft gegen die Prüfsummen in der App. Eigenes Release, nie „latest“ (Sparkle-Feed und Download-Link
@@ -84,7 +134,7 @@ cp "$LICENSES/THIRD-PARTY-NOTICES.txt" dist/THIRD-PARTY-NOTICES.txt
 } > dist/release.md
 
 gh release create "$TAG" --target "$GITHUB_SHA" --latest "$DMG" dist/appcast.xml dist/THIRD-PARTY-NOTICES.txt \
-  --title "PDF MRC $VERSION" --notes-file dist/release.md
+  ${delta_files[@]+"${delta_files[@]}"} --title "PDF MRC $VERSION" --notes-file dist/release.md
 echo "[OK] Release $TAG veröffentlicht (Build $build_number)"
 
 # CHANGELOG.md: „Unreleased“ wird zur neuen Version (sonst stünden die Einträge im nächsten Release noch einmal).

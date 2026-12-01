@@ -44,7 +44,8 @@ Homebrew, kein Python, keine weitere Installation.
 **Updates** installieren sich selbst: Die App sucht beim Start und alle vier Stunden, lädt neue Versionen im
 Hintergrund und installiert sie beim Beenden. Solange ein Update lädt, beendet sich die App nicht (höchstens zehn
 Minuten). Ist es bereit, bietet die App an, gleich neu zu starten; nach einem Auftrag aus dem Kontextmenü erscheint
-stattdessen eine Mitteilung. Unter *Einstellungen* lässt sich *automatisch installieren*, *vor der
+stattdessen eine Mitteilung. Von einer der drei vorigen Versionen aus lädt die App nur die Änderungen (meist deutlich
+unter 1 MB statt etwa 110 MB), sonst oder wenn das scheitert das vollständige Update. Unter *Einstellungen* lässt sich *automatisch installieren*, *vor der
 Installation fragen* oder *nur manuell* wählen. Updates sind signiert und werden vor der Installation geprüft.
 
 ## Die App benutzen
