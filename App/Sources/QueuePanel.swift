@@ -25,6 +25,8 @@ final class QueuePanel: ObservableObject {
     private var hoverSince: Date?
     private var closed = false  // per ✕ geschlossen: bis zum nächsten Auftrag oder Fehler
     private var panel: NSPanel?
+    private var content: NSHostingView<QueueView>?
+    private var revealAt = Date.distantPast  // bis dahin unsichtbar (Größe steht nach dem Einblenden noch nicht fest)
     private var tracker: HoverTracker?  // Besitzer des Mausbereichs (NSTrackingArea hält ihn nicht)
     private var area = NSRect.zero  // sichtbarer Bereich des Bildschirms beim Einblenden
     private var size = NSSize(width: panelWidth, height: 80)
@@ -96,16 +98,20 @@ final class QueuePanel: ObservableObject {
         }
     }
 
-    /// Größe des Inhalts (aus QueueView): Fenster oben rechts verankert anpassen und, beim Einblenden, zeigen.
-    func fit(_ newSize: NSSize) {
-        guard newSize.width > 0, newSize.height > 0 else { return }
-        size = newSize
-        guard let panel, panel.isVisible else { return }
-        place(panel)
-        panel.alphaValue = 1
+    /// Fenstergröße an den Inhalt anpassen (ideale Größe der SwiftUI-Ansicht), oben rechts verankert; nach dem
+    /// Einblenden erst sichtbar machen, wenn die Liste gemessen ist (zwei Layout-Durchgänge).
+    private func resize() {
+        guard let panel, let content else { return }
+        let wanted = content.intrinsicContentSize
+        if wanted.width > 0, wanted.height > 0, wanted != size {
+            size = wanted
+            place(panel)
+        }
+        if panel.alphaValue == 0, Date() >= revealAt { panel.alphaValue = 1 }
     }
 
     private func tick() {
+        resize()
         guard hoverSince == nil else { return }
         let now = Date()
         let due = Set(expiry.filter { $0.value <= now }.keys)
@@ -121,17 +127,15 @@ final class QueuePanel: ObservableObject {
         self.panel = panel
         guard !panel.isVisible else { return }
         area = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero
-        place(panel)
-        // erst sichtbar, wenn QueueView seine Größe gemeldet hat (fit); unveränderte Größe meldet es nicht erneut
         panel.alphaValue = 0
+        revealAt = Date().addingTimeInterval(0.3)
+        place(panel)
         panel.orderFrontRegardless()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            QueuePanel.shared.panel?.alphaValue = 1
-        }
+        resize()
         NSLog("PDFMRC panel shown")
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+        // Größe nachführen (Inhalt ändert sich mit jedem Auftrag) und Fristen prüfen
+        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
             Task { @MainActor in QueuePanel.shared.tick() }
         }
     }
@@ -175,11 +179,13 @@ final class QueuePanel: ObservableObject {
         background.blendingMode = .behindWindow
         background.state = .active
         background.maskImage = Self.roundedMask(radius: 12)
+        // Nur die ideale Größe melden (intrinsicContentSize, liest resize()); den Rahmen setzt place(), nicht Auto Layout
         let content = NSHostingView(rootView: QueueView())
-        content.sizingOptions = []  // Größe bestimmt fit(), nicht Auto Layout (sonst wüchse das Fenster nach oben)
+        content.sizingOptions = [.intrinsicContentSize]
         content.frame = background.bounds
         content.autoresizingMask = [.width, .height]
         background.addSubview(content)
+        self.content = content
         // Maus über dem Fenster (eigener Bereich, unabhängig von den Bereichen, die SwiftUI selbst anlegt)
         let tracker = HoverTracker()
         background.addTrackingArea(NSTrackingArea(rect: .zero,
@@ -210,11 +216,12 @@ private final class QueueWindow: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Empfängt Eintreten und Verlassen der Maus für das Fortschrittsfenster.
+/// Empfängt Eintreten und Verlassen der Maus für das Fortschrittsfenster. Ausdrückliche Selektoren: ohne sie hießen die
+/// Methoden in Objective-C „mouseEnteredWith:“, und AppKit fände sie nicht (kein NSResponder, nichts zu überschreiben).
 @MainActor
 private final class HoverTracker: NSObject {
-    @objc func mouseEntered(with event: NSEvent) { QueuePanel.shared.hover(true) }
-    @objc func mouseExited(with event: NSEvent) { QueuePanel.shared.hover(false) }
+    @objc(mouseEntered:) func mouseEntered(_ event: NSEvent) { QueuePanel.shared.hover(true) }
+    @objc(mouseExited:) func mouseExited(_ event: NSEvent) { QueuePanel.shared.hover(false) }
 }
 
 /// Systemeinstellungen → Menüleiste: Ab macOS 26 lassen sich dort Symbole anderer Apps ausblenden („In der Menüleiste
@@ -234,11 +241,6 @@ enum MenuBarSettings {
 private struct ListHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct PanelSizeKey: PreferenceKey {
-    static let defaultValue = CGSize.zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
 }
 
 /// Liste im Fortschrittsfenster: fertige Dokumente (in der Reihenfolge ihres Abschlusses), dann laufende und wartende.
@@ -273,11 +275,7 @@ struct QueueView: View {
         }
         .padding(12)
         .frame(width: panelWidth)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(GeometryReader { Color.clear.preference(key: PanelSizeKey.self, value: $0.size) })
-        .onPreferenceChange(PanelSizeKey.self) { size in
-            if listHeight > 0 { QueuePanel.shared.fit(size) }  // erster Durchgang: Liste noch nicht gemessen
-        }
+        .fixedSize(horizontal: false, vertical: true)  // ideale Größe = Inhalt (QueuePanel.resize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

@@ -499,6 +499,7 @@ def main() -> None:
     time.sleep(12)
     assert app_running(), "App beendet, obwohl ein Fehler im Fortschrittsfenster steht"
     log = app_log(since)
+    print("\n".join(line[32:160] for line in log if "panel" in line)[-2500:])
     assert not [line for line in log if "PDFMRC notify" in line], [line for line in log if "notify" in line]
     print("ok: Fortschrittsfenster (Ablauf, Fehler bleibt, keine Mitteilungen)")
 
@@ -508,7 +509,13 @@ def main() -> None:
         x, y, w, h = panel_frame(since)
         top = screen_height() - (y + h)  # Mausereignisse zählen von oben, Fensterrahmen von unten
         mouse("move", x + w / 2, top + 20)
-        wait_for(lambda: logged(since, "panel hover on"), 15, "Mauszeiger über dem Fenster nicht erkannt")
+        try:
+            wait_for(lambda: logged(since, "panel hover on"), 15, "Mauszeiger über dem Fenster nicht erkannt")
+        except AssertionError:
+            print("Fenster", (x, y, w, h), "Bildschirmhöhe", screen_height(), "Ziel", (x + w / 2, top + 20),
+                  "Mauszeiger", cursor())
+            subprocess.run(["screencapture", "-C", "-x", str(SHOTS / "fortschrittsfenster-maus.png")], check=False)
+            raise
         removed = count_logged(since, "finished removed")
         again = docs[1]  # Ergebnis gibt es schon: sofort fertig („already exists“)
         subprocess.run([str(BIN), "--eintrag", entry_id, str(again)], check=True, timeout=60)
@@ -643,6 +650,18 @@ def screen_height() -> float:
     cg.CGDisplayBounds.argtypes = [ctypes.c_uint32]
     cg.CGDisplayBounds.restype = _Rect
     return cg.CGDisplayBounds(cg.CGMainDisplayID()).size.y
+
+
+def cursor() -> tuple[float, float]:
+    """Position des Mauszeigers (von oben links)."""
+    cg = ctypes.CDLL(CG)
+    cg.CGEventCreate.restype = ctypes.c_void_p
+    cg.CGEventCreate.argtypes = [ctypes.c_void_p]
+    cg.CGEventGetLocation.restype = _Point
+    cg.CGEventGetLocation.argtypes = [ctypes.c_void_p]
+    event = cg.CGEventCreate(None)
+    point = cg.CGEventGetLocation(event)
+    return point.x, point.y
 
 
 def mouse(kind: str, x: float, y: float) -> None:
