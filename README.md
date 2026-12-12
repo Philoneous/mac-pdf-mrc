@@ -58,9 +58,17 @@ progress bar shows the finished pages; the result and a detailed log appear belo
 action – *Compress* or *Compress and send to Paperless* – and its own settings, the same ones as for converting
 manually. *+* adds an entry, *−* removes it, the switch in the list shows or hides it in the menu, and *Copy settings
 from…* takes over the settings of *Convert manually* or of another entry. Then right-click one or more PDFs in Finder →
-*Quick Actions* → the entry. The app works in the background, shows each job with a progress bar in the menu bar and
-reports each result as a notification (macOS asks once for permission). The entries *Compress PDF (MRC)* and *Compress
-and Send to Paperless* of earlier versions become entries of this list with their previous settings.
+*Quick Actions* → the entry. The app works in the background and shows the jobs in the progress window (see below). The
+entries *Compress PDF (MRC)* and *Compress and Send to Paperless* of earlier versions become entries of this list with
+their previous settings.
+
+**Progress window:** while jobs from the context menu are running, a small window at the top right of the screen lists
+every document: waiting, in progress with a progress bar, or finished with its result and the buttons *Show in Finder*
+and *Open in Paperless*. It does not take the focus from the app you are working in. Finished documents disappear after
+10 seconds, errors stay until you remove them with ⓧ, and while the pointer is over the window the time stops. ✕ closes
+the window until the next job. Under *Settings → Context menu jobs* you can switch the window off (each result then
+appears as a notification; macOS asks once for permission) and choose how long finished documents stay (5–60 s). While
+jobs are running, an icon in the menu bar shows the same list.
 
 **Paperless:** enter the address of your Paperless-ngx server and your API token (in Paperless under *My Profile*),
 then *Save and test connection*. Then:
@@ -124,6 +132,10 @@ Always on: digitally signed PDFs stay unchanged, and a result is only saved if i
 
 ## Questions and problems
 
+- **The menu bar icon does not appear:** since macOS 26 you can hide the icons of other apps under *System Settings →
+  Menu Bar → Allow in the Menu Bar*; switch on PDF MRC there (*Settings → Menu Bar Settings…* opens this page). Apps
+  cannot ask for this permission themselves. On MacBooks with a notch, macOS also hides icons that do not fit to the
+  right of the notch. The progress window does not depend on the icon.
 - **The Quick Action does not appear:** switch it on in *System Settings → General → Login Items & Extensions →
   Finder* (older macOS: *Extensions → Finder* or *Keyboard → Keyboard Shortcuts → Services*). The app switches each
   new Quick Action on itself; one you switched off there stays off.

@@ -5,11 +5,13 @@ Aufruf mit dem Python von paperless-mrc (hat pymupdf, numpy, Pillow):
     "$(uv tool dir)/paperless-mrc/bin/python" ci/test_app.py <Arbeitsordner>
 """
 
+import ctypes
 import hashlib
 import io
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +29,7 @@ SETTINGS = HOME / "Library/Application Support/mac-pdf-mrc/settings.json"
 HISTORY = HOME / "Library/Application Support/mac-pdf-mrc/history.json"
 WORKFLOW = HOME / "Library/Services/Compress PDF (MRC).workflow"
 RESOURCES = APP / "Contents/Resources"
+SHOTS = Path(__file__).resolve().parent.parent / "shots"  # Bildschirmfotos (Artefakt, Branch ci-screenshots)
 COMPRESS_ID = "A1C0E4F2-0000-4000-8000-000000000001"  # feste Kennungen der bis 1.3 festen Einträge
 COMPRESS_AND_SEND_ID = "A1C0E4F2-0000-4000-8000-000000000002"
 LETTER = ["Stadtwerke Musterstadt GmbH", "Jahresabrechnung 2025 fuer Wasser und Waerme",
@@ -401,7 +404,7 @@ def main() -> None:
     while json.loads(HISTORY.read_text())[0]["source"] != str(handed) and time.time() < deadline:
         time.sleep(1)
     assert json.loads(HISTORY.read_text())[0]["source"] == str(handed)
-    deadline = time.time() + 60  # 8 s Anzeige in der Menüleiste, dann Ende
+    deadline = time.time() + 60  # 10 s im Fortschrittsfenster, dann Ende
     while app_running() and time.time() < deadline:
         time.sleep(2)
     if app_running():
@@ -442,9 +445,10 @@ def main() -> None:
             break
         time.sleep(1)
     assert latest["status"] == "failed" and "no longer exists" in latest["message"], latest
-    deadline = time.time() + 60
-    while app_running() and time.time() < deadline:
-        time.sleep(2)
+    # Der Fehler bleibt im Fortschrittsfenster stehen, bis man ihn entfernt: die App läuft weiter
+    time.sleep(25)
+    assert app_running(), "App beendet, obwohl ein Fehler im Fortschrittsfenster steht"
+    stop_app()
     print("ok: eigener Eintrag")
 
     # Ende zu Ende wie ein Klick im Finder: automator führt die erzeugte Schnellaktion aus (prüft den von der App
@@ -471,6 +475,67 @@ def main() -> None:
         print("ok: Schnellaktion über automator")
     else:
         print("Hinweis: automator fehlt, Prüfung übersprungen")
+
+    # Fortschrittsfenster (Standard: an) statt Mitteilungen: alle Dokumente eines Auftrags, fertige verschwinden nach
+    # 10 s, ein Fehler bleibt stehen und hält die App am Laufen; Bildschirmfotos während und nach der Umwandlung
+    stop_app()
+    SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
+        {"id": entry_id, "name": "Fenster", "action": "compress", "enabled": True,
+         "profile": profile(suffix=" (fenster)")}]}))
+    docs = [write_scan(tmp / f"fenster {i}.pdf", [scan_image(rng)] * 6) for i in (1, 2, 3)]
+    since = time.strftime("%Y-%m-%d %H:%M:%S")
+    res = subprocess.run([str(BIN), "--eintrag", entry_id, *map(str, docs)], capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res
+    wait_for(lambda: logged(since, "panel shown"), 120, "Fortschrittsfenster erscheint nicht")
+    time.sleep(3)  # erste Seiten fertig: Balken mit Prozent, dahinter wartende Dokumente
+    screenshot("fortschrittsfenster-laufend")
+    done = [tmp / f"fenster {i} (fenster).pdf" for i in (1, 2, 3)]
+    wait_for(lambda: all(p.exists() for p in done), 600, "Umwandlungen nicht fertig")
+    subprocess.run([str(BIN), "--eintrag", gone, str(docs[0])], check=True, timeout=60)
+    wait_for(lambda: json.loads(HISTORY.read_text())[0]["status"] == "failed", 60, "Fehler fehlt im Verlauf")
+    time.sleep(2)
+    screenshot("fortschrittsfenster-fertig")
+    wait_for(lambda: logged(since, "finished removed"), 30, "Fertige Dokumente verschwinden nicht")
+    time.sleep(12)
+    assert app_running(), "App beendet, obwohl ein Fehler im Fortschrittsfenster steht"
+    log = app_log(since)
+    print("\n".join(line[32:160] for line in log if "panel" in line)[-2500:])
+    assert not [line for line in log if "PDFMRC notify" in line], [line for line in log if "notify" in line]
+    print("ok: Fortschrittsfenster (Ablauf, Fehler bleibt, keine Mitteilungen)")
+
+    # Maus: über dem Fenster steht die Zeit still, ✕ schließt es, danach beendet sich die App. Nur möglich, wenn dieser
+    # Prozess Mausereignisse senden darf (Bedienungshilfen), sonst verwirft macOS sie stillschweigend.
+    if mouse_access():
+        x, y, w, h = panel_frame(since)
+        top = screen_height() - (y + h)  # Mausereignisse zählen von oben, Fensterrahmen von unten
+        mouse("move", x + w / 2, top + 20)
+        try:
+            wait_for(lambda: logged(since, "panel hover on"), 15, "Mauszeiger über dem Fenster nicht erkannt")
+        except AssertionError:
+            print("Fenster", (x, y, w, h), "Bildschirmhöhe", screen_height(), "Ziel", (x + w / 2, top + 20),
+                  "Mauszeiger", cursor())
+            subprocess.run(["screencapture", "-C", "-x", str(SHOTS / "fortschrittsfenster-maus.png")], check=False)
+            raise
+        removed = count_logged(since, "finished removed")
+        again = docs[1]  # Ergebnis gibt es schon: sofort fertig („already exists“)
+        subprocess.run([str(BIN), "--eintrag", entry_id, str(again)], check=True, timeout=60)
+        wait_for(lambda: json.loads(HISTORY.read_text())[0]["source"] == str(again), 60, "Auftrag nicht fertig")
+        time.sleep(15)
+        assert count_logged(since, "finished removed") == removed, "Zeit lief weiter, obwohl die Maus über dem Fenster war"
+        mouse("move", x - 300, top + h + 300)
+        wait_for(lambda: count_logged(since, "finished removed") > removed, 30,
+                 "Fertiges Dokument verschwindet nach dem Verlassen nicht")
+        x, y, w, h = panel_frame(since)
+        top = screen_height() - (y + h)
+        mouse("click", x + w - 22, top + 22)
+        wait_for(lambda: logged(since, "panel hidden"), 10, "✕ schließt das Fenster nicht")
+        wait_for(lambda: not app_running(), 30, "App beendet sich nach dem Schließen des Fensters nicht")
+        # Mauszeiger nicht dort stehen lassen: Das nächste Fenster erschiene unter ihm und hielte die Zeit an
+        mouse("move", x - 300, screen_height() / 2)
+        print("ok: Fortschrittsfenster mit der Maus (Zeit steht still, ✕ schließt)")
+    else:
+        print("Hinweis: keine Erlaubnis für Mausereignisse, Maus und ✕ im Fortschrittsfenster nicht geprüft")
+        stop_app()
 
     # Fortschritt je Seite (paperless-mrc: MRC_PROGRESS); auf der Kommandozeile auf stderr
     pages = write_scan(tmp / "fortschritt.pdf", [scan_image(rng), scan_image(rng)])
@@ -513,6 +578,108 @@ def workflow_info(workflow: Path) -> dict:
 
 def app_running() -> bool:
     return subprocess.run(["pgrep", "-f", f"{BIN} --hintergrund"], capture_output=True).returncode == 0
+
+
+def stop_app() -> None:
+    """Hintergrund-App beenden (z. B. wenn ein Fehler im Fortschrittsfenster sie am Laufen hält)."""
+    subprocess.run(["pkill", "-f", f"{BIN} --hintergrund"], check=False)
+    deadline = time.time() + 20
+    while app_running() and time.time() < deadline:
+        time.sleep(1)
+
+
+def wait_for(check, seconds: float, message: str) -> None:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if check():
+            return
+        time.sleep(1)
+    raise AssertionError(message)
+
+
+def app_log(since: str) -> list[str]:
+    """Zeilen „PDFMRC …“ der App seit `since` (Ortszeit, YYYY-MM-DD HH:MM:SS)."""
+    return subprocess.run(["log", "show", "--start", since, "--style", "compact", "--predicate",
+                           'process == "pdf-mrc" AND eventMessage BEGINSWITH "PDFMRC"'],
+                          capture_output=True, text=True).stdout.splitlines()
+
+
+def logged(since: str, text: str) -> bool:
+    return any(text in line for line in app_log(since))
+
+
+def count_logged(since: str, text: str) -> int:
+    return sum(text in line for line in app_log(since))
+
+
+def screenshot(name: str) -> None:
+    SHOTS.mkdir(exist_ok=True)
+    subprocess.run(["screencapture", "-x", str(SHOTS / f"{name}.png")], check=False)
+
+
+def panel_frame(since: str) -> tuple[float, float, float, float]:
+    """Letzter Rahmen des Fortschrittsfensters (x, y, Breite, Höhe; y von unten)."""
+    frames = [re.search(r"panel frame \{\{(-?[\d.]+), (-?[\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}", line)
+              for line in app_log(since)]
+    found = [tuple(float(v) for v in m.groups()) for m in frames if m]
+    assert found, "Rahmen des Fortschrittsfensters fehlt im Protokoll"
+    return found[-1]
+
+
+CG = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+
+
+class _Point(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+class _Rect(ctypes.Structure):
+    _fields_ = [("origin", _Point), ("size", _Point)]
+
+
+def mouse_access() -> bool:
+    try:
+        cg = ctypes.CDLL(CG)
+        cg.CGPreflightPostEventAccess.restype = ctypes.c_bool
+        return bool(cg.CGPreflightPostEventAccess())
+    except (OSError, AttributeError):
+        return False
+
+
+def screen_height() -> float:
+    cg = ctypes.CDLL(CG)
+    cg.CGMainDisplayID.restype = ctypes.c_uint32
+    cg.CGDisplayBounds.argtypes = [ctypes.c_uint32]
+    cg.CGDisplayBounds.restype = _Rect
+    return cg.CGDisplayBounds(cg.CGMainDisplayID()).size.y
+
+
+def cursor() -> tuple[float, float]:
+    """Position des Mauszeigers (von oben links)."""
+    cg = ctypes.CDLL(CG)
+    cg.CGEventCreate.restype = ctypes.c_void_p
+    cg.CGEventCreate.argtypes = [ctypes.c_void_p]
+    cg.CGEventGetLocation.restype = _Point
+    cg.CGEventGetLocation.argtypes = [ctypes.c_void_p]
+    event = cg.CGEventCreate(None)
+    point = cg.CGEventGetLocation(event)
+    return point.x, point.y
+
+
+def mouse(kind: str, x: float, y: float) -> None:
+    """Maus bewegen („move“) oder dort links klicken („click“); Punkte von oben links des Hauptbildschirms."""
+    cg = ctypes.CDLL(CG)
+    cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+    cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, _Point, ctypes.c_uint32]
+    cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+    # kCGEventMouseMoved, kCGEventLeftMouseDown, kCGEventLeftMouseUp; kCGHIDEventTap; kCGMouseButtonLeft
+    for event_type in ([5] if kind == "move" else [5, 1, 2]):
+        event = cg.CGEventCreateMouseEvent(None, event_type, _Point(x, y), 0)
+        cg.CGEventPost(0, event)
+        cf.CFRelease(event)
+        time.sleep(0.2)
 
 
 if __name__ == "__main__":

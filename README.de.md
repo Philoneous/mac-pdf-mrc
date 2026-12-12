@@ -61,9 +61,18 @@ eine Aktion – *Komprimieren* oder *Komprimieren und an Paperless senden* – u
 manuellen Umwandeln. *+* legt einen Eintrag an, *−* entfernt ihn, der Schalter in der Liste zeigt oder verbirgt ihn im
 Menü, *Einstellungen kopieren von …* übernimmt die Einstellungen von *Manuell umwandeln* oder eines anderen Eintrags.
 Dann im Finder eine oder mehrere PDFs rechts anklicken → *Schnellaktionen* → der Eintrag. Die App arbeitet im
-Hintergrund, zeigt jeden Auftrag mit Fortschrittsbalken in der Menüleiste und meldet jedes Ergebnis als Mitteilung
-(macOS fragt einmal um Erlaubnis). Die Einträge *PDF komprimieren (MRC)* und *Komprimieren und an Paperless senden*
-früherer Versionen werden mit ihren bisherigen Einstellungen zu Einträgen dieser Liste.
+Hintergrund und zeigt die Aufträge im Fortschrittsfenster (siehe unten). Die Einträge *PDF komprimieren (MRC)* und
+*Komprimieren und an Paperless senden* früherer Versionen werden mit ihren bisherigen Einstellungen zu Einträgen dieser
+Liste.
+
+**Fortschrittsfenster:** Solange Aufträge aus dem Kontextmenü laufen, listet ein kleines Fenster oben rechts auf dem
+Bildschirm jedes Dokument: wartend, in Arbeit mit Fortschrittsbalken oder fertig mit Ergebnis und den Knöpfen *Im Finder
+zeigen* und *In Paperless öffnen*. Es nimmt der App, in der du gerade arbeitest, nicht den Fokus. Fertige Dokumente
+verschwinden nach 10 Sekunden, Fehler bleiben, bis du sie mit ⓧ entfernst, und solange der Mauszeiger über dem Fenster
+ist, steht die Zeit still. ✕ schließt das Fenster bis zum nächsten Auftrag. Unter *Einstellungen → Aufträge aus dem
+Kontextmenü* lässt sich das Fenster ausschalten (jedes Ergebnis erscheint dann als Mitteilung; macOS fragt einmal um
+Erlaubnis) und einstellen, wie lange fertige Dokumente stehen bleiben (5–60 s). Während Aufträge laufen, zeigt ein Symbol
+in der Menüleiste dieselbe Liste.
 
 **Paperless:** Adresse deines Paperless-ngx-Servers und API-Token eintragen (in Paperless unter *Mein Profil*), dann
 *Speichern und Verbindung testen*. Danach:
@@ -129,6 +138,11 @@ kleiner ist.
 
 ## Fragen und Probleme
 
+- **Das Symbol in der Menüleiste erscheint nicht:** Seit macOS 26 lassen sich Symbole anderer Apps unter
+  *Systemeinstellungen → Menüleiste → In der Menüleiste erlauben* ausblenden; dort PDF MRC einschalten (*Einstellungen →
+  Einstellungen der Menüleiste …* öffnet diese Seite). Apps können diese Erlaubnis nicht selbst anfordern. Auf MacBooks
+  mit Kamerakerbe blendet macOS außerdem Symbole aus, die rechts der Kerbe keinen Platz mehr finden. Das
+  Fortschrittsfenster hängt nicht vom Symbol ab.
 - **Die Schnellaktion erscheint nicht:** unter *Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen →
   Finder* einschalten (ältere macOS-Versionen: *Erweiterungen → Finder* oder *Tastatur → Tastaturkurzbefehle →
   Dienste*). Die App schaltet jede neue Schnellaktion selbst ein; eine dort ausgeschaltete bleibt aus.

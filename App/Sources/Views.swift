@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Fenster zu, Aufträge laufen noch: kein Dock-Symbol mehr, nur die Menüleiste
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in
-                if (JobCenter.shared.isBusy || Updates.holdsApp) && !AppWindows.anyVisible {
+                if (JobCenter.shared.keepsRunning || Updates.holdsApp) && !AppWindows.anyVisible {
                     NSApp.setActivationPolicy(.accessory)
                 }
             }
@@ -47,10 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         termination?.resume()
     }
 
-    /// Letztes Fenster zu: beenden – außer es laufen noch Aufträge (dann beendet sich die App danach selbst).
+    /// Letztes Fenster zu: beenden – außer es laufen noch Aufträge oder das Fortschrittsfenster zeigt noch Ergebnisse
+    /// (dann beendet sich die App danach selbst).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         if Updates.holdsApp { NSLog("PDFMRC waiting for update download") }
-        return !JobCenter.shared.isBusy && !Updates.holdsApp
+        return !JobCenter.shared.keepsRunning && !Updates.holdsApp
     }
 }
 
@@ -319,7 +320,7 @@ struct ContextMenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your own entries in the Finder context menu: right-click one or more PDFs → Quick Actions. Each entry has its own name, action and settings; each result appears as a notification.")
+            Text("Your own entries in the Finder context menu: right-click one or more PDFs → Quick Actions. Each entry has its own name, action and settings; progress and results appear in the progress window (or as notifications, see Settings).")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -457,7 +458,7 @@ struct PaperlessView: View {
             Section("Finder context menu") {
                 Toggle(isOn: $sendEnabled) { TipLabel("“Send to Paperless” (original)", tip: "Quick Action that sends the PDF unchanged. Paperless compresses it on the server (if paperless-mrc is installed there).") }
                     .onChange(of: sendEnabled) { on in sendEnabled = apply(.send, on) }
-                Text("To compress on the Mac before sending (useful with a slow server or upload), add an entry with the action “Compress and send to Paperless” in the “Context menu” tab. The file on your Mac always stays unchanged; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears as a notification.")
+                Text("To compress on the Mac before sending (useful with a slow server or upload), add an entry with the action “Compress and send to Paperless” in the “Context menu” tab. The file on your Mac always stays unchanged; Paperless does not compress a file sent this way a second time. The result (added document, duplicate or error) appears in the progress window or as a notification.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

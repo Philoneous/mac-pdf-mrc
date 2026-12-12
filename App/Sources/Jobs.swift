@@ -294,6 +294,9 @@ final class JobCenter: ObservableObject {
 
     var isBusy: Bool { !jobs.isEmpty }
 
+    /// Die App muss weiterlaufen: Aufträge laufen oder das Fortschrittsfenster zeigt noch Ergebnisse.
+    var keepsRunning: Bool { isBusy || QueuePanel.shared.isShowing }
+
     func start() {
         NSLog("PDFMRC start")
         DistributedNotificationCenter.default().addObserver(forName: JobQueue.posted, object: nil, queue: .main) { _ in
@@ -316,6 +319,7 @@ final class JobCenter: ObservableObject {
         idleTimer?.invalidate()
         menuBarVisible = true
         StatusItem.shared.setBusy(true)
+        QueuePanel.shared.jobAdded()
         let settings = AppSettings.load()
         let id = job.id
         Task.detached {
@@ -324,7 +328,7 @@ final class JobCenter: ObservableObject {
                                             progress: { value in Task { @MainActor in JobCenter.shared.update(id, value) } })
             NSLog("PDFMRC job done: %@", entry.status.rawValue)
             History.append(entry)
-            await Notifier.post(entry)
+            if !QueuePanel.enabled { await Notifier.post(entry) }  // sonst zeigt das Fortschrittsfenster das Ergebnis
             await MainActor.run { JobCenter.shared.finish(id, entry) }
         }
     }
@@ -345,6 +349,7 @@ final class JobCenter: ObservableObject {
         jobs.removeAll { $0.id == id }
         finished.insert(entry, at: 0)
         finished = Array(finished.prefix(5))
+        QueuePanel.shared.jobFinished(entry)
         guard jobs.isEmpty else { return }
         StatusItem.shared.setBusy(false)
         // Symbol noch kurz zeigen (Ergebnis anklicken), dann ausblenden; ohne offenes Fenster die App beenden
@@ -358,6 +363,11 @@ final class JobCenter: ObservableObject {
                 AppWindows.quitIfIdle()
             }
         }
+    }
+
+    /// Fortschrittsfenster ausgeblendet: Ist das Menüleistensymbol auch schon weg, beenden (sonst später der Timer).
+    func panelHidden() {
+        if jobs.isEmpty && !menuBarVisible { AppWindows.quitIfIdle() }
     }
 }
 
@@ -376,10 +386,10 @@ enum AppWindows {
 
     static var anyVisible: Bool { main.contains { $0.isVisible } }
 
-    /// Beenden, wenn kein Fenster offen ist, kein Auftrag läuft und kein Update lädt (ein geladenes Update installiert
-    /// Sparkle dabei).
+    /// Beenden, wenn kein Fenster offen ist, kein Auftrag läuft, das Fortschrittsfenster nichts mehr zeigt und kein
+    /// Update lädt (ein geladenes Update installiert Sparkle dabei).
     static func quitIfIdle() {
-        guard !anyVisible, !JobCenter.shared.isBusy else { return }
+        guard !anyVisible, !JobCenter.shared.keepsRunning else { return }
         guard !Updates.holdsApp else {
             NSLog("PDFMRC waiting for update download")
             return

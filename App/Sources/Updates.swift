@@ -171,10 +171,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
-/// Bereich „Settings“ (und Einstellungsfenster ⌘,): Sprache, Updates.
+/// Bereich „Settings“ (und Einstellungsfenster ⌘,): Sprache, Fortschrittsfenster, Updates.
 struct SettingsPane: View {
     @State private var mode = UpdateMode.current
     @State private var language = AppLanguage.current
+    @AppStorage(QueuePanel.enabledKey) private var queuePanel = true
+    @AppStorage(QueuePanel.secondsKey) private var queueSeconds = 10
     @ObservedObject private var jobs = JobCenter.shared
     static let repository = URL(string: "https://github.com/Philoneous/mac-pdf-mrc")!
 
@@ -205,6 +207,29 @@ struct SettingsPane: View {
                         Button("Restart Now") { AppLanguage.relaunch() }
                             .disabled(jobs.isBusy)
                             .help("Quits PDF MRC and opens it again. Not possible while conversions are running.")
+                    }
+                }
+            }
+
+            Section("Context menu jobs") {
+                Toggle(isOn: $queuePanel) { TipLabel("Show progress window", tip: "While jobs from the context menu are running, a small window at the top right of the screen lists every document: waiting, in progress with a progress bar, or finished with its result and buttons to show it in Finder or open it in Paperless. It does not take the focus from the app you are working in. Finished documents disappear after the time below; errors stay until you remove them. While the pointer is over the window, the time stops. The window replaces the notifications. Off: each result appears as a macOS notification instead. Default: on.") }
+                    .onChange(of: queuePanel) { _ in QueuePanel.shared.refresh() }
+                Picker(selection: $queueSeconds) {
+                    Text(verbatim: "5 s").tag(5)
+                    Text("10 s (default)").tag(10)
+                    Text(verbatim: "20 s").tag(20)
+                    Text(verbatim: "30 s").tag(30)
+                    Text(verbatim: "60 s").tag(60)
+                } label: { TipLabel("Remove finished documents after", tip: "How long a finished document stays in the progress window. Errors stay until you remove them. Choice 5–60 s: 5 = the window closes soon after the last job; 60 = more time for “Show in Finder” or “Open in Paperless”. Default: 10 s.") }
+                .disabled(!queuePanel)
+                if MenuBarSettings.available {
+                    HStack {
+                        Text("If the menu bar icon does not appear while jobs are running, allow PDF MRC in the Menu Bar settings.")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Menu Bar Settings…") { MenuBarSettings.open() }
+                            .help("Opens System Settings → Menu Bar. Switch on PDF MRC under “Allow in the Menu Bar”. Apps cannot ask for this permission themselves.")
                     }
                 }
             }
