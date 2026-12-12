@@ -482,12 +482,12 @@ def main() -> None:
     SETTINGS.write_text(json.dumps({"manual": profile(), "entries": [
         {"id": entry_id, "name": "Fenster", "action": "compress", "enabled": True,
          "profile": profile(suffix=" (fenster)")}]}))
-    docs = [write_scan(tmp / f"fenster {i}.pdf", [scan_image(rng)] * 3) for i in (1, 2, 3)]
+    docs = [write_scan(tmp / f"fenster {i}.pdf", [scan_image(rng)] * 6) for i in (1, 2, 3)]
     since = time.strftime("%Y-%m-%d %H:%M:%S")
     res = subprocess.run([str(BIN), "--eintrag", entry_id, *map(str, docs)], capture_output=True, text=True, timeout=60)
     assert res.returncode == 0, res
     wait_for(lambda: logged(since, "panel shown"), 120, "Fortschrittsfenster erscheint nicht")
-    time.sleep(8)  # erste Seiten fertig: Balken mit Prozent, dahinter wartende Dokumente
+    time.sleep(3)  # erste Seiten fertig: Balken mit Prozent, dahinter wartende Dokumente
     screenshot("fortschrittsfenster-laufend")
     done = [tmp / f"fenster {i} (fenster).pdf" for i in (1, 2, 3)]
     wait_for(lambda: all(p.exists() for p in done), 600, "Umwandlungen nicht fertig")
@@ -530,6 +530,8 @@ def main() -> None:
         mouse("click", x + w - 22, top + 22)
         wait_for(lambda: logged(since, "panel hidden"), 10, "✕ schließt das Fenster nicht")
         wait_for(lambda: not app_running(), 30, "App beendet sich nach dem Schließen des Fensters nicht")
+        # Mauszeiger nicht dort stehen lassen: Das nächste Fenster erschiene unter ihm und hielte die Zeit an
+        mouse("move", x - 300, screen_height() / 2)
         print("ok: Fortschrittsfenster mit der Maus (Zeit steht still, ✕ schließt)")
     else:
         print("Hinweis: keine Erlaubnis für Mausereignisse, Maus und ✕ im Fortschrittsfenster nicht geprüft")
