@@ -7,6 +7,9 @@ under the new version number. Earlier versions: see the
 
 ## Unreleased
 
+- Progress window: while jobs from the context menu are running, a small window at the top right of the screen lists every document, waiting, in progress with a progress bar, or finished with its result. Finished documents disappear after 10 seconds (adjustable under Settings), errors stay until you remove them, and the time stops while the pointer is over the window. The window replaces the notifications; switch it off under Settings to get notifications again.
+- On macOS 26, Settings has a button that opens the Menu Bar settings, where the menu bar icon of PDF MRC can be allowed.
+
 ## 1.4.2 – 2026-12-01
 
 - Smaller updates: coming from one of the three previous versions, the app downloads only the changes (usually well under 1 MB instead of about 110 MB). Otherwise, or if that fails, it downloads the complete update as before.
